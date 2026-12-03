@@ -1,0 +1,3153 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IL GIAGUARO - Caccia alla Chiave (PS2 Edition)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Orbitron & Rajdhani per estetica PS2 / Y2K -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #07070c;
+            font-family: 'Rajdhani', sans-serif;
+            color: #f0f4f8;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        button, a, input {
+            touch-action: manipulation;
+            cursor: pointer;
+        }
+        input {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        .font-ps2 {
+            font-family: 'Orbitron', sans-serif;
+        }
+        /* Effetto Scanlines & Vignette PS2 rigorosamente non bloccante */
+        .ps2-overlay {
+            pointer-events: none !important;
+            position: fixed;
+            inset: 0;
+            z-index: 45;
+            background:
+                radial-gradient(circle at center, transparent 62%, rgba(0, 0, 0, 0.48) 100%),
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(0, 0, 0, 0.11) 0px,
+                    rgba(0, 0, 0, 0.11) 1px,
+                    transparent 1px,
+                    transparent 3px
+                );
+        }
+        /* Pannelli stile Memory Card / Bios PS2 */
+        .ps2-panel {
+            background: linear-gradient(145deg, rgba(16, 22, 42, 0.94), rgba(8, 11, 24, 0.97));
+            border: 1.5px solid rgba(96, 165, 250, 0.45);
+            box-shadow: 0 0 25px rgba(37, 99, 235, 0.28), inset 0 0 15px rgba(59, 130, 246, 0.15);
+            backdrop-filter: blur(8px);
+        }
+        .ps2-btn {
+            background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+            border: 1px solid #93c5fd;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.45);
+            transition: transform 0.1s ease, filter 0.15s ease;
+        }
+        .ps2-btn:active {
+            transform: scale(0.95);
+            filter: brightness(1.2);
+        }
+        .ps2-btn-red {
+            background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+            border: 1px solid #fca5a5;
+            box-shadow: 0 4px 14px rgba(220, 38, 38, 0.5);
+            transition: transform 0.1s ease, filter 0.15s ease;
+        }
+        .ps2-btn-red:active {
+            transform: scale(0.95);
+            filter: brightness(1.2);
+        }
+        .ps2-btn-gold {
+            background: linear-gradient(180deg, #d97706 0%, #92400e 100%);
+            border: 1px solid #fde68a;
+            box-shadow: 0 4px 14px rgba(217, 119, 6, 0.45);
+            transition: transform 0.1s ease, filter 0.15s ease;
+        }
+        .ps2-btn-gold:active {
+            transform: scale(0.95);
+            filter: brightness(1.2);
+        }
+        /* Blocco Orientamento Verticale */
+        #portrait-warning {
+            display: none;
+        }
+        @media screen and (orientation: portrait) {
+            #portrait-warning {
+                display: flex !important;
+            }
+        }
+        @keyframes floatGlow {
+            0%, 100% { transform: translateY(0px) scale(1); filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.7)); }
+            50% { transform: translateY(-7px) scale(1.04); filter: drop-shadow(0 0 22px rgba(250, 204, 21, 1)); }
+        }
+        .animate-loot {
+            animation: floatGlow 1.8s ease-in-out infinite;
+        }
+        @keyframes pulseAction {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+            50% { box-shadow: 0 0 0 12px rgba(59, 130, 246, 0); }
+        }
+        .action-ready {
+            animation: pulseAction 1.4s infinite;
+        }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 9999px; }
+
+        /* Cornice Cabinato Arcade 3D Pinza PS2 */
+        .arcade-cabinet-frame {
+            background: linear-gradient(180deg, #1e1b4b 0%, #090514 50%, #1e1b4b 100%);
+            border: 3px solid #d946ef;
+            box-shadow: 0 0 35px rgba(217, 70, 239, 0.5), inset 0 0 25px rgba(56, 189, 248, 0.25);
+        }
+        .arcade-red-btn {
+            background: radial-gradient(circle at 35% 30%, #ff6b6b 0%, #dc2626 55%, #7f1d1d 100%);
+            border: 3px solid #fecaca;
+            box-shadow: 0 6px 0 #450a0a, 0 10px 22px rgba(220, 38, 38, 0.7);
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+        .arcade-red-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #450a0a, 0 4px 12px rgba(220, 38, 38, 0.7);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Effetto visivo CRT / PS2 (pointer-events: none garantito) -->
+    <div class="ps2-overlay"></div>
+
+    <!-- Avviso Orientamento Orizzontale Obbligatorio -->
+    <div id="portrait-warning" class="fixed inset-0 z-[100] bg-slate-950 flex-col items-center justify-center p-6 text-center">
+        <div class="w-20 h-20 mb-5 rounded-2xl border-2 border-blue-400 flex items-center justify-center bg-blue-950/50 animate-bounce">
+            <svg class="w-12 h-12 text-blue-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                <path d="M12 18h.01"></path>
+            </svg>
+        </div>
+        <h2 class="font-ps2 text-2xl font-black text-blue-400 tracking-wider mb-2">RUOTA IL DISPOSITIVO</h2>
+        <p class="text-slate-300 text-lg max-w-xs">
+            <span class="text-red-400 font-bold">IL GIAGUARO</span> è progettato per essere giocato esclusivamente in modalità <span class="text-amber-300 font-bold">ORIZZONTALE (Landscape)</span>.
+        </p>
+    </div>
+
+    <!-- Canvas Principale 3D -->
+    <div id="canvas-container" class="fixed inset-0 w-full h-full z-0"></div>
+
+    <!-- ==================== 1. MENU INIZIALE ==================== -->
+    <div id="screen-menu" class="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-gradient-to-r from-slate-950/90 via-slate-950/55 to-transparent">
+        <div class="flex justify-between items-start">
+            <div>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-950/80 border border-blue-400/50 text-xs font-ps2 text-blue-300 mb-1">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                    PS2 EDITION • MOBILE 3D
+                </div>
+                <h1 class="font-ps2 text-3xl sm:text-5xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-white via-slate-200 to-red-500 drop-shadow-[0_4px_12px_rgba(220,38,38,0.65)]">
+                    IL GIAGUARO
+                </h1>
+                <p class="text-sm sm:text-base text-blue-200/90 font-semibold tracking-widest uppercase">
+                    Caccia alla Chiave &amp; Frequenze Segrete
+                </p>
+            </div>
+            <div class="ps2-panel px-3 py-1.5 rounded-xl flex items-center gap-2 text-sm">
+                <span class="text-amber-400 font-bold">€</span>
+                <span id="menu-money" class="font-ps2 font-bold text-white">0</span>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
+            <div class="flex flex-col gap-2.5 w-full max-w-xs relative z-30">
+                <button type="button" id="btn-new-game" class="ps2-btn-red w-full py-3.5 px-5 rounded-xl font-ps2 font-bold text-base sm:text-lg tracking-wider text-white flex items-center justify-between">
+                    <span>NUOVA PARTITA</span>
+                    <span class="text-xs bg-black/30 px-2 py-0.5 rounded">RESET</span>
+                </button>
+                <button type="button" id="btn-continue-game" class="hidden ps2-btn w-full py-2.5 px-5 rounded-xl font-ps2 font-bold text-sm sm:text-base tracking-wider text-white flex items-center justify-between">
+                    <span>CONTINUA</span>
+                    <span id="continue-char-label" class="text-xs text-blue-200">Terenz</span>
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="btn-menu-shop" class="ps2-btn-gold py-2.5 px-3 rounded-xl font-ps2 font-bold text-xs sm:text-sm text-white flex items-center justify-center gap-1.5">
+                        <span>OUTFIT</span>
+                    </button>
+                    <button type="button" id="btn-menu-bag" class="ps2-panel py-2.5 px-3 rounded-xl font-ps2 font-bold text-xs sm:text-sm text-blue-200 flex items-center justify-center gap-1.5 hover:border-blue-400">
+                        <span>ZAINO</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="ps2-panel px-4 py-2.5 rounded-xl max-w-xs text-xs text-slate-300 hidden md:block">
+                <p class="font-bold text-blue-300 mb-0.5">OBIETTIVO:</p>
+                <p>Esplora la casa, apri mobili e cassetti per trovare la <span class="text-amber-300 font-bold">Chiave del Giaguaro</span>, tenta la fortuna alla Pinza Meccanica 3D e accendi l'autoradio.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 2. SELEZIONE PERSONAGGIO ==================== -->
+    <div id="screen-char-select" class="hidden fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-5 bg-gradient-to-t from-slate-950/95 via-slate-950/40 to-slate-950/85">
+        <div class="flex items-center justify-between">
+            <div>
+                <h2 class="font-ps2 text-xl sm:text-2xl font-black text-blue-300 tracking-wide">SCEGLI IL PERSONAGGIO</h2>
+                <p class="text-xs sm:text-sm text-slate-300">9 leggende pronte per la missione</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" id="btn-char-shop" class="ps2-btn-gold px-3 py-1.5 rounded-xl font-ps2 text-xs font-bold text-white">
+                    NEGOZIO OUTFIT
+                </button>
+                <button type="button" id="btn-back-menu" class="ps2-panel px-3 py-1.5 rounded-xl text-xs font-ps2 text-slate-300">
+                    ← INDIETRO
+                </button>
+            </div>
+        </div>
+
+        <div class="flex justify-end items-center my-auto pointer-events-none">
+            <div class="ps2-panel p-3.5 sm:p-4 rounded-2xl w-64 sm:w-72 pointer-events-auto">
+                <div class="flex items-center justify-between mb-1">
+                    <span id="char-preview-name" class="font-ps2 text-xl sm:text-2xl font-black text-amber-300">TERENZ</span>
+                    <span id="char-preview-num" class="text-xs font-ps2 px-2 py-0.5 rounded bg-blue-900/70 text-blue-200">1 / 9</span>
+                </div>
+                <p id="char-preview-style" class="text-xs font-bold uppercase tracking-wider text-blue-400 mb-1.5">Streetwear Oversize &amp; Cap</p>
+                <p id="char-preview-desc" class="text-xs sm:text-sm text-slate-300 leading-snug mb-3">
+                    Felpa blu streetwear e cappellino calato. Re indiscusso del salone.
+                </p>
+                <button type="button" id="btn-confirm-char" class="ps2-btn-red w-full py-2.5 rounded-xl font-ps2 font-bold text-sm tracking-wider text-white">
+                    ENTRA IN CASA ▶
+                </button>
+            </div>
+        </div>
+
+        <div id="char-grid" class="flex gap-2 overflow-x-auto pb-1 pt-1"></div>
+    </div>
+
+    <!-- ==================== 3. HUD DI GIOCO (ESPLORAZIONE 3D) ==================== -->
+    <div id="screen-hud" class="hidden fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-3 sm:p-4">
+        <div class="flex items-start justify-between gap-2 pointer-events-auto">
+            <div class="flex flex-col gap-1.5">
+                <div class="ps2-panel px-3 py-1.5 rounded-xl flex items-center gap-2.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+                    <div>
+                        <div id="hud-room-name" class="font-ps2 text-xs sm:text-sm font-bold text-white leading-none">IL SALONE</div>
+                        <div id="hud-char-tag" class="text-[11px] text-blue-300 font-semibold">Terenz</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <div id="hud-key-badge" class="ps2-panel px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 text-slate-400">
+                        <span id="hud-key-text">Chiave: NO</span>
+                    </div>
+                    <div class="ps2-panel px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 text-amber-300">
+                        <span>Collezionabili:</span>
+                        <span id="hud-collect-count">0/6</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <div class="ps2-panel px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                    <span class="text-amber-400 font-black text-sm">€</span>
+                    <span id="hud-money" class="font-ps2 text-sm font-bold text-white">0</span>
+                </div>
+                <button type="button" id="btn-hud-bag" class="ps2-panel px-3 py-1.5 rounded-xl text-xs font-ps2 font-bold text-blue-200 flex items-center gap-1 active:scale-95">
+                    <span>ZAINO</span>
+                </button>
+                <button type="button" id="btn-hud-shop" class="ps2-btn-gold px-3 py-1.5 rounded-xl text-xs font-ps2 font-bold text-white flex items-center gap-1">
+                    <span>OUTFIT</span>
+                </button>
+                <button type="button" id="btn-hud-menu" class="ps2-panel p-2 rounded-xl text-xs font-ps2 text-slate-300 active:scale-95" title="Menu">
+                    ☰
+                </button>
+            </div>
+        </div>
+
+        <div id="hud-toast" class="hidden self-center ps2-panel px-4 py-2 rounded-2xl border-amber-400/70 text-center max-w-md transition-all">
+            <p id="hud-toast-text" class="text-sm sm:text-base font-bold text-amber-200"></p>
+        </div>
+
+        <div class="flex items-end justify-between w-full pb-1 sm:pb-2">
+            <div id="joystick-zone" class="pointer-events-auto relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-slate-900/50 border-2 border-blue-400/40 backdrop-blur-sm flex items-center justify-center shadow-lg" style="touch-action: none;">
+                <div class="w-12 h-12 rounded-full border border-blue-300/20 pointer-events-none"></div>
+                <div id="joystick-knob" class="absolute w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-b from-blue-400 to-blue-700 border-2 border-white/80 shadow-[0_0_15px_rgba(59,130,246,0.8)] pointer-events-none" style="transform: translate(0px, 0px);"></div>
+            </div>
+
+            <div class="flex items-end pointer-events-auto">
+                <div class="flex flex-col items-center gap-1.5">
+                    <div id="action-prompt" class="px-3 py-1 rounded-full bg-slate-950/85 border border-blue-400/60 text-xs font-bold text-blue-200 whitespace-nowrap opacity-0 transition-opacity">
+                        Apri Cassetto
+                    </div>
+                    <button type="button" id="btn-action" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-b from-blue-500 to-blue-800 border-4 border-blue-200/80 shadow-[0_0_20px_rgba(37,99,235,0.65)] flex flex-col items-center justify-center active:scale-90 transition-transform opacity-60">
+                        <span class="font-ps2 text-xl sm:text-2xl font-black text-white">✕</span>
+                        <span class="text-[10px] font-ps2 tracking-wider text-blue-100">AZIONE</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 4. MINIGIOCO PINZA MECCANICA 3D (ZERO EMOJI CAOTICHE) ==================== -->
+    <div id="screen-claw" class="hidden fixed inset-0 z-30 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+        <div class="arcade-cabinet-frame w-full max-w-4xl h-full max-h-[96vh] rounded-3xl p-2.5 sm:p-4 flex flex-col justify-between">
+            <!-- Marquee Superiore Arcade -->
+            <div class="flex items-center justify-between gap-2 bg-gradient-to-r from-fuchsia-950 via-purple-900 to-fuchsia-950 border-2 border-fuchsia-400/70 rounded-2xl px-3 py-1.5 shadow-[0_0_20px_rgba(217,70,239,0.4)]">
+                <div>
+                    <h2 class="font-ps2 text-sm sm:text-lg font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-fuchsia-200 to-cyan-300">
+                        SUPER CLAW CATCHER 3D • PS2 ARCADE
+                    </h2>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-xs font-bold">
+                        <span class="px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300">Pupazzo "S'" (1/15)</span>
+                        <span class="px-1.5 py-0.2 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300">Mazzetta Soldi (1/5)</span>
+                        <span class="px-1.5 py-0.2 rounded bg-cyan-500/20 border border-cyan-400/50 text-cyan-300">Chip Codice (1/1.000.000)</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="hidden sm:flex flex-col items-end bg-black/60 border border-fuchsia-500/40 px-2.5 py-1 rounded-xl font-ps2">
+                        <span class="text-[9px] text-fuchsia-300">CREDITI</span>
+                        <span class="text-xs text-emerald-400 font-black">FREE PLAY</span>
+                    </div>
+                    <button type="button" id="btn-close-claw" class="ps2-panel px-3 py-1.5 rounded-xl font-ps2 text-xs font-bold text-white border-fuchsia-400/60 hover:bg-fuchsia-950">
+                        ESCI ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- Vetrina 3D Real-Time Three.js della Pinza Meccanica -->
+            <div class="relative flex-1 my-2 rounded-2xl overflow-hidden border-2 border-fuchsia-400/60 bg-slate-950 shadow-[inset_0_0_30px_rgba(0,0,0,0.9)]">
+                <div id="claw-3d-viewport" class="w-full h-full"></div>
+
+                <!-- Display LED sovrapposto in alto nella vetrina -->
+                <div class="absolute top-2.5 left-1/2 -translate-x-1/2 pointer-events-none px-4 py-1.5 rounded-xl bg-black/80 border border-cyan-400/70 shadow-[0_0_15px_rgba(34,211,238,0.35)]">
+                    <p id="claw-status-text" class="font-ps2 text-[11px] sm:text-xs tracking-wider text-cyan-200 whitespace-nowrap">MUOVI LA PINZA 3D E PREMI PESCA!</p>
+                </div>
+            </div>
+
+            <!-- Plancia Comandi Cabinato -->
+            <div class="flex items-center justify-between gap-3 bg-gradient-to-b from-slate-800 to-slate-950 border-2 border-slate-600 rounded-2xl px-3 sm:px-4 py-2">
+                <!-- Leva Direzionale 4-direzioni (Sinistra, Destra, Avanti, Indietro) -->
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <button type="button" id="btn-claw-left" class="ps2-panel w-12 h-11 sm:w-14 sm:h-12 rounded-xl font-ps2 text-lg font-black text-cyan-300 border-cyan-400/60 active:bg-cyan-800 flex items-center justify-center">◀</button>
+                    <div class="flex flex-col gap-1">
+                        <button type="button" id="btn-claw-back" class="ps2-panel w-11 h-5 rounded-md font-ps2 text-[10px] font-black text-cyan-300 border-cyan-400/60 active:bg-cyan-800 flex items-center justify-center">▲</button>
+                        <button type="button" id="btn-claw-fwd" class="ps2-panel w-11 h-5 rounded-md font-ps2 text-[10px] font-black text-cyan-300 border-cyan-400/60 active:bg-cyan-800 flex items-center justify-center">▼</button>
+                    </div>
+                    <button type="button" id="btn-claw-right" class="ps2-panel w-12 h-11 sm:w-14 sm:h-12 rounded-xl font-ps2 text-lg font-black text-cyan-300 border-cyan-400/60 active:bg-cyan-800 flex items-center justify-center">▶</button>
+                </div>
+
+                <!-- Pulsante Rosso Lucido Arcade -->
+                <button type="button" id="btn-claw-drop" class="arcade-red-btn flex-1 max-w-xs h-12 sm:h-14 rounded-2xl font-ps2 font-black text-sm sm:text-base tracking-wider text-white uppercase">
+                    PESCA / SGANCIA
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 5. VISUALE 3D PRIMA PERSONA DENTRO IL GIAGUARO ==================== -->
+    <div id="screen-car" class="hidden fixed inset-0 z-30 flex flex-col justify-between overflow-hidden pointer-events-none">
+        <!-- Cornice Parabrezza & Montanti Abitacolo (il centro è trasparente sulla scena 3D reale e sul cruscotto 3D con i collezionabili!) -->
+        <div class="absolute inset-0 pointer-events-none">
+            <div class="w-full h-6 bg-gradient-to-b from-neutral-950 via-neutral-900/90 to-transparent border-b border-neutral-800/40"></div>
+            <div class="absolute top-2.5 left-1/2 -translate-x-1/2 w-36 sm:w-44 h-9 bg-gradient-to-b from-neutral-700 via-neutral-800 to-neutral-950 rounded-xl border-2 border-neutral-600 shadow-[0_6px_18px_rgba(0,0,0,0.85)] flex items-center justify-center">
+                <div class="w-[92%] h-[74%] rounded-lg bg-gradient-to-tr from-slate-900 via-blue-950/50 to-slate-700/60 border border-slate-500/30"></div>
+            </div>
+            <div class="absolute inset-y-0 left-0 w-7 sm:w-12 bg-gradient-to-r from-neutral-950 via-neutral-900 to-neutral-800 skew-x-[-10deg] origin-bottom border-r-2 border-neutral-700/60 shadow-2xl"></div>
+            <div class="absolute inset-y-0 right-0 w-7 sm:w-12 bg-gradient-to-l from-neutral-950 via-neutral-900 to-neutral-800 skew-x-[10deg] origin-bottom border-l-2 border-neutral-700/60 shadow-2xl"></div>
+        </div>
+
+        <!-- Barra superiore abitacolo -->
+        <div class="relative z-20 flex items-center justify-between p-3 sm:p-4 pointer-events-auto">
+            <div class="ps2-panel px-3 py-1.5 rounded-xl flex items-center gap-2 border-red-500/50">
+                <div>
+                    <div class="font-ps2 text-xs sm:text-sm font-black text-white">IL GIAGUARO V8</div>
+                    <div id="car-hud-subtitle" class="text-[11px] text-emerald-400 font-bold">Motore Avviato • Tocca gli oggetti sul cruscotto 3D</div>
+                </div>
+            </div>
+            <button type="button" id="btn-exit-car" class="ps2-btn-red px-4 py-2 rounded-xl font-ps2 text-xs sm:text-sm font-bold text-white">
+                ESCI DALL'AUTO ✕
+            </button>
+        </div>
+
+        <!-- Area centrale trasparente: mostra il parabrezza 3D esterno e permette di toccare direttamente gli oggetti fisici 3D sul cruscotto -->
+        <div id="car-3d-touch-layer" class="relative z-10 flex-1 w-full pointer-events-auto"></div>
+
+        <!-- PLANCIA INFERIORE INTEGRATA: QUADRO STRUMENTI, VOLANTE CIRCOLARE E AUTORADIO -->
+        <div class="relative z-20 w-full h-[38%] min-h-[168px] max-h-[225px] bg-gradient-to-b from-neutral-800/95 via-neutral-900 to-black border-t-2 border-neutral-600 px-3 sm:px-8 pt-2 pb-2 flex items-center justify-between gap-3 sm:gap-5 shadow-[0_-15px_40px_rgba(0,0,0,0.95)] pointer-events-auto">
+
+            <!-- LATO GUIDA: QUADRO STRUMENTI & VOLANTE CIRCOLARE (1:1) -->
+            <div class="relative flex flex-col items-center justify-center w-[36%] sm:w-1/3 h-full">
+                <div class="flex items-center gap-2 px-3 py-0.5 rounded-t-2xl bg-neutral-950 border border-neutral-700 mb-1 shadow-inner">
+                    <div class="w-9 h-9 rounded-full bg-slate-950 border-2 border-red-500 flex flex-col items-center justify-center text-[7px] font-ps2 text-red-400 shadow-[0_0_8px_rgba(239,68,68,0.4)]">
+                        <span>RPM</span>
+                        <span class="text-white font-bold text-[9px]">8.5</span>
+                    </div>
+                    <div class="w-9 h-9 rounded-full bg-slate-950 border-2 border-blue-400 flex flex-col items-center justify-center text-[7px] font-ps2 text-blue-300 shadow-[0_0_8px_rgba(59,130,246,0.4)]">
+                        <span>KM/H</span>
+                        <span class="text-white font-bold text-[9px]">000</span>
+                    </div>
+                </div>
+
+                <!-- Volante Sportivo Perfettamente Circolare -->
+                <div id="steering-wheel" class="relative shrink-0 aspect-square w-[112px] h-[112px] sm:w-[132px] sm:h-[132px] rounded-full border-[10px] sm:border-[12px] border-neutral-950 ring-2 ring-red-600/80 shadow-[0_8px_22px_rgba(0,0,0,0.95)] flex items-center justify-center cursor-grab active:cursor-grabbing" style="transform: rotate(0deg); touch-action: none;">
+                    <div class="absolute -top-[10px] sm:-top-[12px] left-1/2 -translate-x-1/2 w-2.5 h-[10px] sm:h-[12px] bg-red-500 rounded-xs"></div>
+                    <div class="absolute inset-x-0 h-3 bg-gradient-to-b from-neutral-700 to-neutral-900"></div>
+                    <div class="absolute bottom-0 w-3 h-1/2 bg-gradient-to-r from-neutral-700 to-neutral-900"></div>
+                    <div class="relative z-10 aspect-square w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-red-700 to-neutral-950 border-2 border-amber-400 flex flex-col items-center justify-center shadow-inner">
+                        <span class="font-ps2 text-[6px] text-amber-300 tracking-tighter font-bold">GIAGUARO</span>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 mt-1">
+                    <button type="button" id="btn-steer-left" class="px-2 py-0.5 rounded bg-neutral-800 border border-neutral-600 text-[10px] font-bold active:bg-red-700">↺ SX</button>
+                    <button type="button" id="btn-steer-right" class="px-2 py-0.5 rounded bg-neutral-800 border border-neutral-600 text-[10px] font-bold active:bg-red-700">DX ↻</button>
+                </div>
+            </div>
+
+            <!-- CONSOLE CENTRALE: AUTORADIO RETRÒ PS2 CON TASTO COPIA LINK SOUNDCLOUD -->
+            <div class="flex-1 max-w-lg h-full bg-neutral-950 rounded-2xl border-2 border-neutral-700 p-2 sm:p-3 flex flex-col justify-between shadow-inner">
+                <div class="flex items-center justify-between gap-2 pb-1 border-b border-neutral-800">
+                    <div class="flex gap-1">
+                        <span class="w-4 h-1.5 rounded-xs bg-neutral-800 border border-neutral-700"></span>
+                        <span class="w-4 h-1.5 rounded-xs bg-neutral-800 border border-neutral-700"></span>
+                    </div>
+                    <span class="font-ps2 text-[10px] sm:text-xs text-red-400 tracking-widest font-bold">SOUND-JAGUAR 2000 DSP</span>
+                    <span id="radio-led" class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
+                </div>
+
+                <div id="radio-display" class="w-full py-1 px-2.5 rounded-lg bg-[#14291d] border border-emerald-500/40 font-ps2 text-[11px] sm:text-xs text-emerald-400 tracking-wider flex items-center justify-between shadow-[inset_0_0_10px_rgba(16,185,129,0.2)]">
+                    <span id="radio-screen-text">INSERISCI CODICE SEGRETO</span>
+                    <span class="text-[9px] opacity-75">FM 104.5</span>
+                </div>
+
+                <div class="flex gap-2 items-center">
+                    <input id="radio-code-input" type="text" placeholder="Codice..." autocomplete="off" autocapitalize="characters" class="flex-1 bg-neutral-900 border border-neutral-600 focus:border-emerald-400 rounded-lg px-2.5 py-1 font-ps2 text-xs text-white outline-none" />
+                    <button type="button" id="btn-radio-submit" class="ps2-btn px-3 py-1 rounded-lg font-ps2 text-xs font-bold text-white whitespace-nowrap">
+                        SBLOCCA ▶
+                    </button>
+                </div>
+
+                <!-- Box visibile SE E SOLO SE viene inserito il codice esatto C00L4NT1F1C4!!! -->
+                <div id="radio-unlocked-box" class="hidden flex items-center justify-between gap-1.5 bg-emerald-950/90 border border-emerald-400 rounded-xl px-2 py-1">
+                    <input id="soundcloud-url-field" type="text" readonly value="https://on.soundcloud.com/hfph1lQxVKqKWAL8MO" class="flex-1 min-w-0 bg-black/60 border border-emerald-500/40 rounded px-1.5 py-0.5 text-[10px] font-mono text-emerald-200 outline-none" />
+                    <button type="button" id="btn-copy-soundcloud" class="ps2-btn px-2 py-1 rounded-lg font-ps2 text-[10px] font-bold text-white whitespace-nowrap">
+                        COPIA LINK
+                    </button>
+                    <a id="soundcloud-link" href="https://on.soundcloud.com/hfph1lQxVKqKWAL8MO" target="_blank" rel="noopener noreferrer" class="ps2-btn-gold px-2 py-1 rounded-lg font-ps2 text-[10px] font-black text-white whitespace-nowrap">
+                        APRI ↗
+                    </a>
+                </div>
+            </div>
+
+            <!-- LATO PASSEGGERO CRUSCOTTO -->
+            <div class="hidden lg:flex flex-col justify-between w-40 h-full bg-neutral-900/70 rounded-2xl border border-neutral-800 p-2.5">
+                <div class="flex justify-between items-center">
+                    <span class="font-ps2 text-[9px] text-neutral-400 tracking-widest">AIRBAG SRS</span>
+                    <span class="px-1.5 py-0.5 rounded bg-red-950 border border-red-600/50 font-ps2 text-[9px] text-red-400">V8 TWIN</span>
+                </div>
+                <div class="h-12 rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-center">
+                    <span class="font-ps2 text-[9px] text-neutral-500 tracking-widest">VANO PORTAOGGETTI</span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ==================== 6. MODALE SCOPERTA OGGETTO / PREMIO ==================== -->
+    <div id="modal-discovery" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="ps2-panel max-w-md w-full rounded-3xl p-5 sm:p-6 text-center border-2 border-amber-400/80">
+            <div id="discovery-badge" class="inline-block px-3 py-0.5 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 font-ps2 text-xs mb-2">
+                NUOVO OGGETTO TROVATO!
+            </div>
+            <div id="discovery-visual-wrap" class="flex items-center justify-center my-2 min-h-[104px]">
+                <div id="discovery-3d-slot" class="w-28 h-28 rounded-2xl bg-slate-900/90 border border-blue-400/40 flex items-center justify-center overflow-hidden shadow-[0_0_20px_rgba(59,130,246,0.35)]"></div>
+            </div>
+            <h3 id="discovery-title" class="font-ps2 text-xl sm:text-2xl font-black text-white mb-2">Chiave del Giaguaro</h3>
+            <p id="discovery-desc" class="text-sm sm:text-base text-blue-100 bg-slate-900/80 p-3 rounded-xl border border-blue-500/30 mb-4">
+                Descrizione oggetto...
+            </p>
+            <button type="button" id="btn-close-discovery" class="ps2-btn w-full py-2.5 rounded-xl font-ps2 font-bold text-sm text-white">
+                CONTINUA ✕
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 7. MODALE NEGOZIO OUTFIT & DECORAZIONI ==================== -->
+    <div id="modal-shop" class="hidden fixed inset-0 z-40 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+        <div class="ps2-panel max-w-3xl w-full max-h-[90vh] rounded-3xl p-4 sm:p-6 flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-blue-500/30">
+                <div>
+                    <h2 class="font-ps2 text-lg sm:text-2xl font-black text-amber-300">BOUTIQUE STILE PS2</h2>
+                    <p class="text-xs text-slate-300">Acquista e indossa outfit completi o decorazioni 3D sul tuo personaggio</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="bg-slate-900 px-3 py-1 rounded-xl border border-amber-400/50 font-ps2 text-sm text-amber-300 font-bold">
+                        € <span id="shop-money">0</span>
+                    </div>
+                    <button type="button" id="btn-close-shop" class="ps2-panel px-3 py-1.5 rounded-xl font-ps2 text-xs text-white">CHIUDI ✕</button>
+                </div>
+            </div>
+
+            <div id="shop-items-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 overflow-y-auto py-3 pr-1"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 8. MODALE ZAINO & COLLEZIONE ==================== -->
+    <div id="modal-bag" class="hidden fixed inset-0 z-40 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+        <div class="ps2-panel max-w-3xl w-full max-h-[90vh] rounded-3xl p-4 sm:p-6 flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-blue-500/30">
+                <div>
+                    <h2 class="font-ps2 text-lg sm:text-2xl font-black text-blue-300">ZAINO &amp; COLLEZIONABILI</h2>
+                    <p class="text-xs text-slate-300">Gli oggetti collezionabili raccolti vengono esposti fisicamente sul cruscotto del Giaguaro</p>
+                </div>
+                <button type="button" id="btn-close-bag" class="ps2-panel px-3 py-1.5 rounded-xl font-ps2 text-xs text-white">CHIUDI ✕</button>
+            </div>
+
+            <div class="overflow-y-auto py-3 space-y-3 pr-1">
+                <div id="bag-secret-box" class="hidden p-3 rounded-2xl bg-emerald-950/70 border border-emerald-400 flex items-center justify-between">
+                    <div>
+                        <div class="font-ps2 text-xs text-emerald-300">CODICE AUTORADIO TROVATO:</div>
+                        <div class="font-ps2 text-lg font-black text-white tracking-wider">C00L4NT1F1C4!!!</div>
+                    </div>
+                    <button type="button" id="btn-copy-secret" class="ps2-btn px-3 py-1.5 rounded-xl font-ps2 text-xs font-bold text-white">
+                        COPIA CODICE
+                    </button>
+                </div>
+
+                <div id="bag-collectibles-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    /**
+     * ============================================================================
+     * IL GIAGUARO: CACCIA ALLA CHIAVE (PS2 3D Mobile Edition)
+     * Motore 3D: Three.js | Audio: Web Audio API | Persistenza: localStorage
+     * ============================================================================
+     */
+
+    // ==================== 1. SISTEMA AUDIO SINTETIZZATO PS2 ====================
+    class PS2SoundEngine {
+        constructor() {
+            this.ctx = null;
+        }
+        init() {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        }
+        playTone(freq, type = 'sine', duration = 0.15, vol = 0.15, delay = 0) {
+            try {
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(this.ctx.currentTime + delay);
+                osc.stop(this.ctx.currentTime + delay + duration);
+            } catch (e) {}
+        }
+        click() {
+            this.playTone(620, 'triangle', 0.08, 0.14);
+            this.playTone(930, 'sine', 0.09, 0.1, 0.04);
+        }
+        drawerOpen() {
+            this.playTone(140, 'sawtooth', 0.18, 0.12);
+            this.playTone(190, 'triangle', 0.22, 0.12, 0.08);
+        }
+        coin() {
+            this.playTone(987.77, 'sine', 0.12, 0.16, 0);
+            this.playTone(1318.51, 'sine', 0.28, 0.16, 0.09);
+        }
+        discovery() {
+            const notes = [523.25, 659.25, 783.99, 1046.50];
+            notes.forEach((n, i) => this.playTone(n, 'triangle', 0.25, 0.18, i * 0.09));
+        }
+        jackpot() {
+            const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98];
+            notes.forEach((n, i) => this.playTone(n, 'sawtooth', 0.3, 0.2, i * 0.08));
+        }
+        clawMove() {
+            this.playTone(220, 'square', 0.06, 0.07);
+        }
+        carStart() {
+            this.playTone(75, 'sawtooth', 0.6, 0.22, 0);
+            this.playTone(110, 'sawtooth', 0.7, 0.2, 0.25);
+            this.playTone(145, 'triangle', 0.5, 0.15, 0.55);
+        }
+        error() {
+            this.playTone(160, 'sawtooth', 0.22, 0.16, 0);
+            this.playTone(120, 'sawtooth', 0.28, 0.16, 0.12);
+        }
+    }
+    const sfx = new PS2SoundEngine();
+
+    // Helper universale per copiare testo negli appunti su mobile e iFrame
+    function copyTextToClipboard(text, successMsg) {
+        const tempInput = document.createElement('input');
+        tempInput.value = text;
+        tempInput.style.position = 'fixed';
+        tempInput.style.opacity = '0';
+        document.body.appendChild(tempInput);
+        tempInput.focus();
+        tempInput.select();
+        tempInput.setSelectionRange(0, 99999);
+        let copied = false;
+        try {
+            copied = document.execCommand('copy');
+        } catch (e) {}
+        document.body.removeChild(tempInput);
+
+        if (!copied && navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).catch(() => {});
+        }
+        sfx.coin();
+        showToast(successMsg);
+    }
+
+    // ==================== 2. DATABASE PERSONAGGI, OGGETTI E NEGOZIO ====================
+    const CHARACTERS = [
+        { id: 'terenz', name: 'Terenz', style: 'Streetwear Oversize & Cap', desc: 'Felpa blu streetwear e cappellino calato. Re indiscusso del salone.', shirt: '#2563eb', pants: '#1e293b', skin: '#f1c27d', hair: '#2c1e16', hat: 'cap', hatColor: '#ef4444', glasses: false, chain: false },
+        { id: 'bruno', name: 'Bruno', style: 'Giacca di Pelle & Occhiali', desc: 'Giubbotto in pelle nera e occhiali scuri anche al chiuso. Carisma puro.', shirt: '#18181b', pants: '#27272a', skin: '#e0ac69', hair: '#1c1917', hat: 'none', glasses: true, chain: false },
+        { id: 'simolo', name: 'Simolo', style: 'Tuta Sportiva & Cappuccio', desc: 'Look sportivo verde smeraldo, scattante tra i mobili della casa.', shirt: '#059669', pants: '#064e3b', skin: '#ffdbac', hair: '#4a3525', hat: 'beanie', hatColor: '#10b981', glasses: false, chain: false },
+        { id: 'tommogo', name: 'Tommogo', style: 'Camicia Sgargiante & Catena', desc: 'Camicia hawaiana arancio fuoco e catena dorata che brilla al buio.', shirt: '#f97316', pants: '#fef3c7', skin: '#e0ac69', hair: '#3b2f2f', hat: 'none', glasses: false, chain: true },
+        { id: 'sallustio', name: 'Sallustio', style: 'Blazer Elegante Intellettuale', desc: 'Giacca bordeaux sartoriale e occhiali sottili. Analizza ogni cassetto.', shirt: '#881337', pants: '#1e1b4b', skin: '#f1c27d', hair: '#57534e', hat: 'none', glasses: true, chain: false },
+        { id: 'pgl', name: 'PGL', style: 'Maglia Tecnica & Cuffie Pro', desc: 'Cuffie da DJ sempre al collo/testa e maglia viola elettrico.', shirt: '#7c3aed', pants: '#1e293b', skin: '#ffdbac', hair: '#1e1b4b', hat: 'headphones', hatColor: '#38bdf8', glasses: false, chain: false },
+        { id: 'balbianz', name: 'Balbianz', style: 'Maglione Vintage Retrò', desc: 'Stile anni 90/PS2 autentico con maglione senape e pantaloni velluto.', shirt: '#ca8a04', pants: '#451a03', skin: '#f1c27d', hair: '#78350f', hat: 'none', glasses: false, chain: false },
+        { id: 'fraz', name: 'Fraz', style: 'Bomber Verde Militare', desc: 'Giubbotto bomber imbottito e passo deciso verso il garage.', shirt: '#4d7c0f', pants: '#1f2937', skin: '#e0ac69', hair: '#09090b', hat: 'cap', hatColor: '#1f2937', glasses: false, chain: false },
+        { id: 'leone', name: 'Leone', style: 'Smanicato Rosso & Grinta', desc: 'Look robusto e carismatico, pronto a domare il motore del Giaguaro.', shirt: '#dc2626', pants: '#111827', skin: '#d49a6a', hair: '#292524', hat: 'none', glasses: false, chain: true }
+    ];
+
+    const COLLECTIBLES = {
+        olive: {
+            id: 'olive',
+            name: 'Ciotola di olive verdi',
+            desc: 'sanno di formaggio, costano 8 euro, ma da quanto stanno qui?',
+            source: 'Nascosto nei mobili della casa'
+        },
+        miniatura: {
+            id: 'miniatura',
+            name: 'Miniatura del giaguaro (la macchina rossa)',
+            desc: 'sto giaguaro spigne ma non obbedisce',
+            source: 'Nascosto nei mobili della casa'
+        },
+        vodka: {
+            id: 'vodka',
+            name: 'Bottiglia di vodka mezza vuota',
+            desc: 'ahh questa non manca mai eh...',
+            source: 'Nascosto nei mobili della casa'
+        },
+        patata: {
+            id: 'patata',
+            name: 'Una patata',
+            desc: 'Wow! Incredibile! Come hai fatto a trovarla?',
+            source: 'Nascosto nei mobili della casa'
+        },
+        palla8: {
+            id: 'palla8',
+            name: 'Palla 8 da biliardo',
+            desc: 'Vietato fare tiri massé',
+            source: 'Nascosto nei mobili della casa'
+        },
+        pupazzo_s: {
+            id: 'pupazzo_s',
+            name: 'Pupazzo "S\'"',
+            desc: "'",
+            source: 'Pinza Meccanica 3D (Probabilità 1 su 15)'
+        }
+    };
+
+    const ABSURD_CLAW_PRIZES = [
+        { name: 'Calzino spaiato di Terenz', modelType: 'sock', desc: 'Profuma leggermente di sala giochi del 2003.' },
+        { name: 'Ciabatta sinistra antiscivolo', modelType: 'slipper', desc: 'Ottima per correre in garage, ma manca la destra.' },
+        { name: 'Telecomando senza pile', modelType: 'remote', desc: 'Cambia canale solo con la forza del pensiero.' },
+        { name: 'Cubo di Rubik sbiadito del 2004', modelType: 'cube', desc: 'Ha tutti i lati ormai dello stesso colore.' },
+        { name: 'Paperella di gomma filosofa', modelType: 'duck', desc: 'Ti fissa e ti chiede: "Ma la chiave l\'hai cercata bene?"' },
+        { name: 'Bullone gigante del Giaguaro', modelType: 'bolt', desc: 'Speriamo non servisse per tenere su il motore.' },
+        { name: 'Fetta di pizza poligonale', modelType: 'pizza', desc: 'Ha la consistenza del cartone PS2, ma fa arredamento.' },
+        { name: 'CD rigato dei Mondiali 2006', modelType: 'cd', desc: 'Salta esattamente sul rigore di Grosso.' },
+        { name: 'Birillo da bowling miniatura', modelType: 'pin', desc: 'Testato nella galleria del vento del salone.' },
+        { name: 'Pietra a forma di patata', modelType: 'rock', desc: 'Quasi una patata vera, ma molto più croccante.' }
+    ];
+
+    const SHOP_ITEMS = [
+        { id: 'acc_gold_glasses', type: 'accessory', name: 'Occhiali Oro Y2K', price: 25, badgeColor: '#eab308', desc: 'Lenti dorate riflettenti stile videoclip anni 2000.' },
+        { id: 'acc_chain', type: 'accessory', name: 'Catena d\'Oro Massiccio', price: 35, badgeColor: '#f59e0b', desc: 'Collana dorata XXL per farsi notare in garage.' },
+        { id: 'acc_cowboy', type: 'accessory', name: 'Cappello da Cowboy', price: 45, badgeColor: '#92400e', desc: 'Per domare i cavalli del Giaguaro.' },
+        { id: 'acc_crown', type: 'accessory', name: 'Corona del Re', price: 80, badgeColor: '#facc15', desc: 'Corona d\'oro tempestata di gemme PS2.' },
+        { id: 'outfit_suit', type: 'outfit', name: 'Completo Elegante Nero', price: 60, badgeColor: '#18181b', desc: 'Giacca e pantaloni neri da agente segreto.', shirt: '#09090b', pants: '#09090b' },
+        { id: 'outfit_racer', type: 'outfit', name: 'Tuta Pilota Giaguaro', price: 75, badgeColor: '#dc2626', desc: 'Tuta da corsa rosso fiammante abbinata all\'auto.', shirt: '#dc2626', pants: '#991b1b' },
+        { id: 'outfit_gold', type: 'outfit', name: 'Tuta Gold VIP', price: 110, badgeColor: '#eab308', desc: 'Completo dorato abbagliante per veri milionari.', shirt: '#eab308', pants: '#ca8a04' },
+        { id: 'outfit_cyber', type: 'outfit', name: 'Armatura Cyber PS2', price: 130, badgeColor: '#0284c7', desc: 'Stile futuristico blu neon e titanio.', shirt: '#0284c7', pants: '#1e1b4b' }
+    ];
+
+    // ==================== 3. STATO DEL GIOCO E SALVATAGGIO (localStorage) ====================
+    const STORAGE_KEY = 'il_giaguaro_ps2_save_v3';
+
+    let gameState = {
+        hasSave: false,
+        characterId: 'terenz',
+        money: 0,
+        hasKey: false,
+        foundCollectibles: [],
+        secretCodeFound: false,
+        openedDrawers: [],
+        drawerContents: {},
+        ownedShopItems: [],
+        equippedOutfit: null,
+        equippedAccessory: null,
+        currentRoom: 0
+    };
+
+    function saveGame() {
+        gameState.hasSave = true;
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(gameState));
+        } catch (e) {}
+        updateAllHUD();
+    }
+
+    function loadGame() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                gameState = { ...gameState, ...parsed };
+            }
+        } catch (e) {}
+    }
+
+    function resetGameData() {
+        try {
+            localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {}
+        gameState = {
+            hasSave: false,
+            characterId: 'terenz',
+            money: 0,
+            hasKey: false,
+            foundCollectibles: [],
+            secretCodeFound: false,
+            openedDrawers: [],
+            drawerContents: {},
+            ownedShopItems: [],
+            equippedOutfit: null,
+            equippedAccessory: null,
+            currentRoom: 0
+        };
+    }
+
+    // ==================== 4. TEXTURE PROCEDURALI STILE PS2 ====================
+    function createPS2Texture(type) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+
+        if (type === 'wood') {
+            ctx.fillStyle = '#5c3a21';
+            ctx.fillRect(0, 0, 128, 128);
+            ctx.fillStyle = '#4a2e19';
+            for (let y = 0; y < 128; y += 8) {
+                ctx.fillRect(0, y, 128, 3);
+            }
+            ctx.fillStyle = 'rgba(255,200,150,0.08)';
+            for (let i = 0; i < 40; i++) {
+                ctx.fillRect(Math.random() * 128, Math.random() * 128, 24, 2);
+            }
+        } else if (type === 'checker') {
+            const size = 32;
+            for (let y = 0; y < 128; y += size) {
+                for (let x = 0; x < 128; x += size) {
+                    ctx.fillStyle = ((x + y) / size) % 2 === 0 ? '#1e293b' : '#cbd5e1';
+                    ctx.fillRect(x, y, size, size);
+                }
+            }
+        } else if (type === 'carpet') {
+            ctx.fillStyle = '#3b0764';
+            ctx.fillRect(0, 0, 128, 128);
+            ctx.fillStyle = '#a855f7';
+            for (let i = 0; i < 60; i++) {
+                ctx.fillRect(Math.random() * 128, Math.random() * 128, 3, 3);
+            }
+            ctx.strokeStyle = '#ec4899';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(4, 4, 120, 120);
+        } else if (type === 'concrete') {
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(0, 0, 128, 128);
+            for (let i = 0; i < 300; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.12)';
+                ctx.fillRect(Math.random() * 128, Math.random() * 128, 4, 4);
+            }
+            ctx.strokeStyle = 'rgba(15,23,42,0.5)';
+            ctx.strokeRect(0, 0, 128, 128);
+        } else if (type === 'wallpaper') {
+            ctx.fillStyle = '#27273a';
+            ctx.fillRect(0, 0, 128, 128);
+            ctx.fillStyle = 'rgba(255,255,255,0.04)';
+            for (let x = 0; x < 128; x += 16) {
+                ctx.fillRect(x, 0, 4, 128);
+            }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.magFilter = THREE.NearestFilter;
+        return tex;
+    }
+
+    // ==================== 5. MODELLINI 3D MINIMAL DEI 6 COLLEZIONABILI E DEGLI OGGETTI ====================
+    function buildCollectible3DModel(colId) {
+        const group = new THREE.Group();
+
+        if (colId === 'olive') {
+            const bowlMat = new THREE.MeshPhongMaterial({ color: 0xf8fafc, shininess: 60 });
+            const bowl = new THREE.Mesh(
+                new THREE.SphereGeometry(0.46, 16, 12, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.48),
+                bowlMat
+            );
+            bowl.position.y = 0.46;
+            group.add(bowl);
+
+            const rim = new THREE.Mesh(
+                new THREE.TorusGeometry(0.45, 0.035, 8, 20),
+                new THREE.MeshLambertMaterial({ color: 0x3b82f6 })
+            );
+            rim.rotation.x = Math.PI / 2;
+            rim.position.y = 0.44;
+            group.add(rim);
+
+            const oliveMat = new THREE.MeshPhongMaterial({ color: 0x65a30d, shininess: 80 });
+            const pimentoMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
+            const oliveOffsets = [
+                [-0.16, 0.34, -0.10, 0.4],
+                [0.15, 0.35, -0.12, -0.5],
+                [0.0, 0.38, 0.14, 0.2],
+                [-0.14, 0.41, 0.12, -0.3],
+                [0.16, 0.41, 0.10, 0.6],
+                [0.0, 0.45, -0.02, 0.1]
+            ];
+            oliveOffsets.forEach(([ox, oy, oz, rot]) => {
+                const ol = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), oliveMat);
+                ol.scale.set(1.25, 0.9, 0.9);
+                ol.position.set(ox, oy, oz);
+                ol.rotation.y = rot;
+                const pim = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), pimentoMat);
+                pim.position.set(0.12, 0, 0);
+                ol.add(pim);
+                group.add(ol);
+            });
+        } else if (colId === 'miniatura') {
+            const redMat = new THREE.MeshPhongMaterial({ color: 0xdc2626, shininess: 100, specular: 0xffcccc });
+            const glassMat = new THREE.MeshPhongMaterial({ color: 0x0f172a, shininess: 100 });
+            const wheelMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.88), redMat);
+            body.position.y = 0.14;
+            group.add(body);
+
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.44), redMat);
+            cabin.position.set(0, 0.26, -0.04);
+            group.add(cabin);
+
+            const windshield = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.12), glassMat);
+            windshield.position.set(0, 0.26, 0.19);
+            windshield.rotation.x = -0.25;
+            group.add(windshield);
+
+            const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.03, 0.08), redMat);
+            spoiler.position.set(0, 0.25, -0.40);
+            group.add(spoiler);
+
+            [[-0.23, 0.09, 0.26], [0.23, 0.09, 0.26], [-0.23, 0.09, -0.26], [0.23, 0.09, -0.26]].forEach(([wx, wy, wz]) => {
+                const w = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.07, 12), wheelMat);
+                w.rotation.z = Math.PI / 2;
+                w.position.set(wx, wy, wz);
+                group.add(w);
+            });
+        } else if (colId === 'vodka') {
+            const glassMat = new THREE.MeshPhongMaterial({
+                color: 0xe0f2fe,
+                transparent: true,
+                opacity: 0.48,
+                shininess: 110
+            });
+            const liquidMat = new THREE.MeshPhongMaterial({
+                color: 0x38bdf8,
+                transparent: true,
+                opacity: 0.82,
+                shininess: 90
+            });
+            const labelMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+            const capMat = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+
+            const bottleBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.62, 14), glassMat);
+            bottleBody.position.y = 0.31;
+            group.add(bottleBody);
+
+            const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.28, 14), liquidMat);
+            liquid.position.y = 0.15;
+            group.add(liquid);
+
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.14, 0.26, 12), glassMat);
+            neck.position.y = 0.74;
+            group.add(neck);
+
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.09, 12), capMat);
+            cap.position.y = 0.90;
+            group.add(cap);
+
+            const label = new THREE.Mesh(new THREE.CylinderGeometry(0.184, 0.184, 0.22, 14, 1, true, -0.9, 1.8), labelMat);
+            label.position.y = 0.35;
+            group.add(label);
+        } else if (colId === 'patata') {
+            const potatoMat = new THREE.MeshLambertMaterial({ color: 0xc28e46 });
+            const spotMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+
+            const potato = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), potatoMat);
+            potato.scale.set(1.45, 0.92, 1.05);
+            potato.position.y = 0.26;
+            potato.rotation.z = 0.15;
+            group.add(potato);
+
+            [[0.18, 0.32, 0.22], [-0.22, 0.22, 0.20], [0.05, 0.42, -0.14], [-0.14, 0.18, -0.22]].forEach(([sx, sy, sz]) => {
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), spotMat);
+                eye.position.set(sx, sy, sz);
+                group.add(eye);
+            });
+        } else if (colId === 'palla8') {
+            const ballMat = new THREE.MeshPhongMaterial({ color: 0x09090b, shininess: 120, specular: 0xffffff });
+            const ball = new THREE.Mesh(new THREE.SphereGeometry(0.30, 18, 16), ballMat);
+            ball.position.y = 0.30;
+            group.add(ball);
+
+            const badge = new THREE.Mesh(
+                new THREE.CircleGeometry(0.13, 16),
+                new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+            );
+            badge.position.set(0, 0.33, 0.296);
+            badge.rotation.x = -0.12;
+            group.add(badge);
+
+            const dotTop = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.042, 12), new THREE.MeshBasicMaterial({ color: 0x09090b }));
+            dotTop.position.set(0, 0.355, 0.298);
+            dotTop.rotation.x = -0.12;
+            const dotBot = dotTop.clone();
+            dotBot.position.y = 0.295;
+            group.add(dotTop, dotBot);
+        } else if (colId === 'pupazzo_s') {
+            const bodyMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+            const accentMat = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x09090b });
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.26), bodyMat);
+            torso.position.y = 0.34;
+            group.add(torso);
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.30), bodyMat);
+            head.position.y = 0.72;
+            group.add(head);
+
+            [-0.14, 0.14].forEach(ex => {
+                const ear = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.08), accentMat);
+                ear.position.set(ex, 0.92, 0);
+                group.add(ear);
+            });
+
+            const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.03), eyeMat);
+            eyeL.position.set(-0.08, 0.74, 0.155);
+            const eyeR = eyeL.clone();
+            eyeR.position.x = 0.08;
+            group.add(eyeL, eyeR);
+
+            [-0.24, 0.24].forEach(ax => {
+                const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.26, 0.12), accentMat);
+                arm.position.set(ax, 0.36, 0);
+                group.add(arm);
+            });
+            [-0.10, 0.10].forEach(lx => {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.18), accentMat);
+                leg.position.set(lx, 0.07, 0.03);
+                group.add(leg);
+            });
+        } else if (colId === 'key') {
+            // Chiave dorata 3D con portachiavi rosso del Giaguaro
+            const goldMat = new THREE.MeshPhongMaterial({ color: 0xfacc15, shininess: 100 });
+            const redTagMat = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+
+            const bow = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 8, 16), goldMat);
+            bow.position.set(0, 0.65, 0);
+            group.add(bow);
+
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.45, 8), goldMat);
+            shaft.position.set(0, 0.30, 0);
+            group.add(shaft);
+
+            const tooth1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.04), goldMat);
+            tooth1.position.set(0.06, 0.16, 0);
+            const tooth2 = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.05, 0.04), goldMat);
+            tooth2.position.set(0.05, 0.26, 0);
+            group.add(tooth1, tooth2);
+
+            const tag = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 0.04), redTagMat);
+            tag.position.set(-0.18, 0.72, 0.04);
+            tag.rotation.z = 0.35;
+            group.add(tag);
+        } else if (colId === 'money') {
+            // Mazzetta di banconote 3D con fascetta dorata
+            const billMat = new THREE.MeshLambertMaterial({ color: 0x16a34a });
+            const bandMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+            const stack = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 0.30), billMat);
+            stack.position.y = 0.22;
+            const band = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.23, 0.31), bandMat);
+            band.position.y = 0.22;
+            group.add(stack, band);
+        } else if (colId === 'secret_chip') {
+            // Chip dorato luminoso codice segreto
+            const chipMat = new THREE.MeshPhongMaterial({ color: 0x38bdf8, emissive: 0x0284c7, shininess: 120 });
+            const rimMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+            const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 16), chipMat);
+            disc.rotation.x = Math.PI / 2.4;
+            disc.position.y = 0.42;
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.03, 8, 16), rimMat);
+            ring.rotation.x = Math.PI / 2.4;
+            ring.position.y = 0.42;
+            group.add(disc, ring);
+        } else {
+            // Oggetto assurdo 3D (capsula / trofeo bizzarro)
+            const colors = [0xec4899, 0x8b5cf6, 0xf97316, 0x14b8a6, 0xeab308];
+            const c = colors[Math.floor(Math.random() * colors.length)];
+            const base = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshPhongMaterial({ color: c, shininess: 80 }));
+            base.position.y = 0.38;
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 8, 16), new THREE.MeshLambertMaterial({ color: 0xf8fafc }));
+            ring.position.y = 0.38;
+            ring.rotation.x = 0.6;
+            group.add(base, ring);
+        }
+
+        return group;
+    }
+
+    const thumbnailCache = {};
+    function renderCollectibleThumbnail(colId, size = 160) {
+        const cacheKey = `${colId}_${size}`;
+        let dataUrl = thumbnailCache[cacheKey];
+
+        if (!dataUrl && renderer) {
+            const tempScene = new THREE.Scene();
+            tempScene.add(new THREE.AmbientLight(0xffffff, 0.95));
+            const dir = new THREE.DirectionalLight(0xfff7ed, 1.05);
+            dir.position.set(3, 5, 4);
+            tempScene.add(dir);
+
+            const model = buildCollectible3DModel(colId);
+            model.rotation.y = 0.55;
+            tempScene.add(model);
+
+            const tempCam = new THREE.PerspectiveCamera(40, 1, 0.1, 20);
+            tempCam.position.set(0, 0.78, 1.8);
+            tempCam.lookAt(0, 0.38, 0);
+
+            const prevSize = new THREE.Vector2();
+            renderer.getSize(prevSize);
+            const prevPixelRatio = renderer.getPixelRatio();
+
+            renderer.setPixelRatio(1);
+            renderer.setSize(size, size, false);
+            renderer.render(tempScene, tempCam);
+            dataUrl = renderer.domElement.toDataURL('image/png');
+            thumbnailCache[cacheKey] = dataUrl;
+
+            renderer.setPixelRatio(prevPixelRatio);
+            renderer.setSize(prevSize.x, prevSize.y, false);
+        }
+
+        const img = document.createElement('img');
+        img.src = dataUrl || '';
+        img.alt = colId;
+        return img;
+    }
+
+    // ==================== 6. MOTORE 3D THREE.JS (AMBIENTAZIONE, PERSONAGGI, GIAGUARO) ====================
+    let scene, camera, renderer;
+    let currentMode = 'menu'; // 'menu' | 'charSelect' | 'game' | 'car'
+    let playerGroup = null;
+    let previewCharGroup = null;
+    let menuCarGroup = null;
+    let carCockpitGroup = null;
+    let carDashboardInteractables = [];
+    let frontWallsList = [];
+    let interactables = [];
+    let animatedLootMesh = null;
+    let animatedLootTimer = 0;
+
+    // Layout Stanze Non Sequenziale:
+    // Stanza della Pinza (id: 3) a SINISTRA (centerX = -26)
+    // Il Salone - Stanza iniziale (id: 0) al CENTRO-SINISTRA (centerX = 0)
+    // Sala Bar & Biliardo (id: 1) a DESTRA del Salone (centerX = 30)
+    // Il Garage (id: 2) a DESTRA della Sala Bar & Biliardo (centerX = 62)
+    const ROOMS = [
+        { id: 0, name: 'IL SALONE', centerX: 0, width: 24, depth: 20 },
+        { id: 1, name: 'SALA BAR & BILIARDO', centerX: 30, width: 24, depth: 20 },
+        { id: 2, name: 'IL GARAGE', centerX: 62, width: 26, depth: 22 },
+        { id: 3, name: 'STANZA DELLA PINZA', centerX: -26, width: 18, depth: 18 }
+    ];
+
+    const textures = {};
+
+    function init3D() {
+        const container = document.getElementById('canvas-container');
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0d18);
+        scene.fog = new THREE.FogExp2(0x0a0d18, 0.015);
+
+        camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 160);
+        camera.position.set(0, 10, 14);
+
+        renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        container.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.65);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.85);
+        dirLight.position.set(12, 24, 15);
+        scene.add(dirLight);
+
+        textures.wood = createPS2Texture('wood');
+        textures.checker = createPS2Texture('checker');
+        textures.carpet = createPS2Texture('carpet');
+        textures.concrete = createPS2Texture('concrete');
+        textures.wallpaper = createPS2Texture('wallpaper');
+
+        buildHouseWorld();
+        buildMenuShowcase();
+        buildCarCockpit3D();
+        initClaw3DViewport();
+
+        window.addEventListener('resize', onWindowResize);
+    }
+
+    function onWindowResize() {
+        if (!camera || !renderer) return;
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        resizeClaw3DViewport();
+    }
+
+    // Costruzione Modello 3D Personaggio Low-Poly PS2 (con Outfit e Accessori sempre visibili e aggiornabili)
+    function buildCharacterMesh(charId) {
+        const cfg = CHARACTERS.find(c => c.id === charId) || CHARACTERS[0];
+        const group = new THREE.Group();
+
+        let shirtColor = cfg.shirt;
+        let pantsColor = cfg.pants;
+        if (gameState.equippedOutfit) {
+            const outfit = SHOP_ITEMS.find(i => i.id === gameState.equippedOutfit);
+            if (outfit) {
+                shirtColor = outfit.shirt;
+                pantsColor = outfit.pants;
+            }
+        }
+
+        const matSkin = new THREE.MeshLambertMaterial({ color: cfg.skin });
+        const matShirt = new THREE.MeshLambertMaterial({ color: shirtColor });
+        const matPants = new THREE.MeshLambertMaterial({ color: pantsColor });
+        const matHair = new THREE.MeshLambertMaterial({ color: cfg.hair });
+        const matShoe = new THREE.MeshLambertMaterial({ color: 0x111111 });
+
+        const legGeo = new THREE.BoxGeometry(0.28, 0.75, 0.28);
+        const leftLeg = new THREE.Mesh(legGeo, matPants);
+        leftLeg.position.set(-0.18, 0.45, 0);
+        const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.42), matShoe);
+        leftShoe.position.set(0, -0.36, 0.06);
+        leftLeg.add(leftShoe);
+        group.add(leftLeg);
+
+        const rightLeg = new THREE.Mesh(legGeo, matPants);
+        rightLeg.position.set(0.18, 0.45, 0);
+        const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.42), matShoe);
+        rightShoe.position.set(0, -0.36, 0.06);
+        rightLeg.add(rightShoe);
+        group.add(rightLeg);
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.88, 0.44), matShirt);
+        torso.position.set(0, 1.24, 0);
+        group.add(torso);
+
+        // Dettagli extra per gli outfit acquistati
+        if (gameState.equippedOutfit === 'outfit_suit') {
+            const tie = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 0.06), new THREE.MeshLambertMaterial({ color: 0xdc2626 }));
+            tie.position.set(0, 1.32, 0.23);
+            group.add(tie);
+        } else if (gameState.equippedOutfit === 'outfit_racer' || gameState.equippedOutfit === 'outfit_gold') {
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.89, 0.46), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            stripe.position.set(0, 1.24, 0);
+            group.add(stripe);
+        } else if (gameState.equippedOutfit === 'outfit_cyber') {
+            const core = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+            core.rotation.x = Math.PI / 2;
+            core.position.set(0, 1.34, 0.23);
+            group.add(core);
+        }
+
+        const armGeo = new THREE.BoxGeometry(0.22, 0.76, 0.22);
+        const leftArm = new THREE.Mesh(armGeo, matShirt);
+        leftArm.position.set(-0.52, 1.24, 0);
+        group.add(leftArm);
+
+        const rightArm = new THREE.Mesh(armGeo, matShirt);
+        rightArm.position.set(0.52, 1.24, 0);
+        group.add(rightArm);
+
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.56), matSkin);
+        head.position.set(0, 2.02, 0);
+        group.add(head);
+
+        const hair = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.6), matHair);
+        hair.position.set(0, 2.26, -0.02);
+        group.add(hair);
+
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x09090b });
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), eyeMat);
+        eyeL.position.set(-0.14, 2.04, 0.28);
+        const eyeR = eyeL.clone();
+        eyeR.position.x = 0.14;
+        group.add(eyeL, eyeR);
+
+        // Copricapo base personaggio (se non c'è un cappello accessorio equipaggiato)
+        const hasHatAccessory = gameState.equippedAccessory === 'acc_cowboy' || gameState.equippedAccessory === 'acc_crown';
+        if (!hasHatAccessory) {
+            if (cfg.hat === 'cap') {
+                const capMat = new THREE.MeshLambertMaterial({ color: cfg.hatColor });
+                const capDome = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.62), capMat);
+                capDome.position.set(0, 2.32, 0);
+                const visor = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.06, 0.35), capMat);
+                visor.position.set(0, 2.24, 0.36);
+                group.add(capDome, visor);
+            } else if (cfg.hat === 'beanie') {
+                const beanie = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.28, 0.62), new THREE.MeshLambertMaterial({ color: cfg.hatColor }));
+                beanie.position.set(0, 2.34, 0);
+                group.add(beanie);
+            } else if (cfg.hat === 'headphones') {
+                const hpMat = new THREE.MeshLambertMaterial({ color: cfg.hatColor });
+                const band = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.14), hpMat);
+                band.position.set(0, 2.36, 0);
+                const earL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.26, 0.26), hpMat);
+                earL.position.set(-0.34, 2.02, 0);
+                const earR = earL.clone();
+                earR.position.x = 0.34;
+                group.add(band, earL, earR);
+            }
+        }
+
+        if (cfg.glasses || gameState.equippedAccessory === 'acc_gold_glasses') {
+            const gColor = gameState.equippedAccessory === 'acc_gold_glasses' ? 0xfacc15 : 0x111111;
+            const gMat = new THREE.MeshPhongMaterial({ color: gColor, shininess: 100 });
+            const glassBar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.15, 0.09), gMat);
+            glassBar.position.set(0, 2.04, 0.30);
+            group.add(glassBar);
+        }
+
+        if (cfg.chain || gameState.equippedAccessory === 'acc_chain') {
+            const chainMat = new THREE.MeshPhongMaterial({ color: 0xfacc15, emissive: 0x78350f, shininess: 100 });
+            const chain = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.048, 8, 16), chainMat);
+            chain.rotation.x = Math.PI / 2.3;
+            chain.position.set(0, 1.56, 0.16);
+            group.add(chain);
+        }
+
+        if (gameState.equippedAccessory === 'acc_cowboy') {
+            const cwMat = new THREE.MeshLambertMaterial({ color: 0x92400e });
+            const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.06, 14), cwMat);
+            brim.position.set(0, 2.34, 0);
+            const top = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 0.30, 14), cwMat);
+            top.position.set(0, 2.50, 0);
+            group.add(brim, top);
+        } else if (gameState.equippedAccessory === 'acc_crown') {
+            const crMat = new THREE.MeshPhongMaterial({ color: 0xfacc15, emissive: 0x854d0e, shininess: 100 });
+            const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.28, 0.28, 8), crMat);
+            crown.position.set(0, 2.46, 0);
+            group.add(crown);
+        }
+
+        group.userData = { leftLeg, rightLeg, leftArm, rightArm };
+        return group;
+    }
+
+    // Costruzione Modello 3D dell'auto sportiva rossa "IL GIAGUARO"
+    function buildJaguarCarMesh() {
+        const car = new THREE.Group();
+        const redPaint = new THREE.MeshPhongMaterial({ color: 0xdc2626, shininess: 90, specular: 0xffaaaa });
+        const darkGlass = new THREE.MeshPhongMaterial({ color: 0x0f172a, shininess: 100 });
+        const wheelMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+        const rimMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+        const lightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.65, 4.7), redPaint);
+        chassis.position.y = 0.65;
+        car.add(chassis);
+
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.62, 2.4), redPaint);
+        cabin.position.set(0, 1.24, -0.2);
+        car.add(cabin);
+
+        const windshield = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 0.56), darkGlass);
+        windshield.position.set(0, 1.24, 1.01);
+        windshield.rotation.x = -0.22;
+        car.add(windshield);
+
+        const spoiler = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 0.35), redPaint);
+        spoiler.position.set(0, 1.22, -2.15);
+        car.add(spoiler);
+
+        [-0.75, 0.75].forEach(hx => {
+            const headlight = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.08), lightMat);
+            headlight.position.set(hx, 0.74, 2.36);
+            car.add(headlight);
+        });
+
+        [
+            [-1.22, 0.42, 1.45],
+            [1.22, 0.42, 1.45],
+            [-1.22, 0.42, -1.45],
+            [1.22, 0.42, -1.45]
+        ].forEach(([wx, wy, wz]) => {
+            const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.32, 16), wheelMat);
+            wheel.rotation.z = Math.PI / 2;
+            wheel.position.set(wx, wy, wz);
+            const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.34, 12), rimMat);
+            rim.rotation.z = Math.PI / 2;
+            rim.position.set(wx, wy, wz);
+            car.add(wheel, rim);
+        });
+
+        return car;
+    }
+
+    // ==================== COSTRUZIONE DELLA CASA (4 STANZE CON PARETI SOLIDE E 28 MOBILI/CASSETTI) ====================
+    let houseGroup = new THREE.Group();
+
+    function addInteractiveFurniture(roomIdx, id, label, x, y, z, w, h, d, colorHex, isBox = false, rotY = 0) {
+        const group = new THREE.Group();
+        group.position.set(x, y, z);
+        group.rotation.y = rotY;
+
+        const matBody = new THREE.MeshLambertMaterial({ map: isBox ? null : textures.wood, color: colorHex });
+        const matDrawer = new THREE.MeshLambertMaterial({ color: isBox ? 0xd97706 : 0x92400e });
+        const matHandle = new THREE.MeshLambertMaterial({ color: 0xfbbf24 });
+
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matBody);
+        body.position.y = h / 2;
+        group.add(body);
+
+        const drawerMesh = new THREE.Group();
+        if (isBox) {
+            const lid = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.14, d + 0.06), matDrawer);
+            drawerMesh.add(lid);
+            drawerMesh.position.set(0, h + 0.05, 0);
+        } else {
+            const front = new THREE.Mesh(new THREE.BoxGeometry(w * 0.85, h * 0.36, d * 0.85), matDrawer);
+            const handle = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.12), matHandle);
+            handle.position.set(0, 0, (d * 0.85) / 2 + 0.05);
+            front.add(handle);
+            drawerMesh.add(front);
+            drawerMesh.position.set(0, h * 0.65, 0.1);
+        }
+        group.add(drawerMesh);
+        houseGroup.add(group);
+
+        const forward = new THREE.Vector3(0, 0, d / 2 + 0.85).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+        interactables.push({
+            id,
+            room: roomIdx,
+            type: 'drawer',
+            label,
+            pos: new THREE.Vector3(x + forward.x, 0, z + forward.z),
+            worldCenter: new THREE.Vector3(x, h, z),
+            mesh: group,
+            animObj: drawerMesh,
+            isBox,
+            isOpen: false,
+            openProgress: 0
+        });
+    }
+
+    function addBookshelfFurniture(roomIdx, id, label, x, z, rotY = 0) {
+        const shelfGroup = new THREE.Group();
+        shelfGroup.position.set(x, 0, z);
+        shelfGroup.rotation.y = rotY;
+
+        const woodMat = new THREE.MeshLambertMaterial({ map: textures.wood, color: 0x5c3a21 });
+        const back = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.7, 0.12), woodMat);
+        back.position.set(0, 1.35, -0.34);
+        shelfGroup.add(back);
+
+        [-1.04, 1.04].forEach(sx => {
+            const side = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.7, 0.76), woodMat);
+            side.position.set(sx, 1.35, 0);
+            shelfGroup.add(side);
+        });
+
+        const bookColors = [0xdc2626, 0x2563eb, 0x16a34a, 0xeab308, 0x9333ea, 0xea580c, 0x0284c7];
+        [0.85, 1.5, 2.15, 2.65].forEach((sy, sIdx) => {
+            const plank = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 0.74), woodMat);
+            plank.position.set(0, sy, 0);
+            shelfGroup.add(plank);
+
+            if (sIdx < 3) {
+                for (let bx = -0.82; bx <= 0.82; bx += 0.22) {
+                    if (Math.random() > 0.18) {
+                        const bh = 0.42 + Math.random() * 0.14;
+                        const bookMat = new THREE.MeshLambertMaterial({
+                            color: bookColors[Math.floor(Math.random() * bookColors.length)]
+                        });
+                        const book = new THREE.Mesh(new THREE.BoxGeometry(0.16, bh, 0.52), bookMat);
+                        book.position.set(bx, sy + 0.04 + bh / 2, 0.04);
+                        shelfGroup.add(book);
+                    }
+                }
+            }
+        });
+
+        const drawerMesh = new THREE.Group();
+        const front = new THREE.Mesh(
+            new THREE.BoxGeometry(1.9, 0.65, 0.68),
+            new THREE.MeshLambertMaterial({ color: 0x92400e })
+        );
+        const handle = new THREE.Mesh(
+            new THREE.BoxGeometry(0.36, 0.08, 0.12),
+            new THREE.MeshLambertMaterial({ color: 0xfbbf24 })
+        );
+        handle.position.set(0, 0, 0.38);
+        front.add(handle);
+        drawerMesh.add(front);
+        drawerMesh.position.set(0, 0.42, 0.06);
+        shelfGroup.add(drawerMesh);
+
+        houseGroup.add(shelfGroup);
+
+        const forward = new THREE.Vector3(0, 0, 1.15).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+        interactables.push({
+            id,
+            room: roomIdx,
+            type: 'drawer',
+            label,
+            pos: new THREE.Vector3(x + forward.x, 0, z + forward.z),
+            worldCenter: new THREE.Vector3(x, 1.2, z),
+            mesh: shelfGroup,
+            animObj: drawerMesh,
+            isBox: false,
+            isOpen: false,
+            openProgress: 0
+        });
+    }
+
+    function buildSolidDividerWall(wallX, wallColor, doorWidth = 4.4, wallDepth = 20) {
+        const h = 4.8;
+        const doorH = 3.4;
+        const sideSpan = (wallDepth - doorWidth) / 2;
+
+        const wallMat = new THREE.MeshLambertMaterial({ map: textures.wallpaper, color: wallColor });
+        const frameMat = new THREE.MeshLambertMaterial({ color: 0x3b82f6, emissive: 0x1d4ed8, emissiveIntensity: 0.35 });
+
+        const northWall = new THREE.Mesh(new THREE.BoxGeometry(0.55, h, sideSpan), wallMat);
+        northWall.position.set(wallX, h / 2, -(doorWidth / 2 + sideSpan / 2));
+        houseGroup.add(northWall);
+
+        const southWall = new THREE.Mesh(new THREE.BoxGeometry(0.55, h, sideSpan), wallMat);
+        southWall.position.set(wallX, h / 2, (doorWidth / 2 + sideSpan / 2));
+        houseGroup.add(southWall);
+
+        const lintelH = h - doorH;
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.55, lintelH, doorWidth), wallMat);
+        lintel.position.set(wallX, doorH + lintelH / 2, 0);
+        houseGroup.add(lintel);
+
+        const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.62, doorH, 0.25), frameMat);
+        leftPost.position.set(wallX, doorH / 2, -doorWidth / 2);
+        houseGroup.add(leftPost);
+
+        const rightPost = leftPost.clone();
+        rightPost.position.z = doorWidth / 2;
+        houseGroup.add(rightPost);
+
+        const topBeam = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.25, doorWidth + 0.25), frameMat);
+        topBeam.position.set(wallX, doorH, 0);
+        houseGroup.add(topBeam);
+
+        const pad = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.6, doorWidth),
+            new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.32 })
+        );
+        pad.rotation.x = -Math.PI / 2;
+        pad.position.set(wallX, 0.02, 0);
+        houseGroup.add(pad);
+    }
+
+    function buildRoomShell(room, floorMat, wallColor, lightColor, options = {}) {
+        const cx = room.centerX;
+        const w = room.width;
+        const d = room.depth;
+        const h = 4.8;
+
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.set(cx, 0, 0);
+        houseGroup.add(floor);
+
+        const wallMat = new THREE.MeshLambertMaterial({ map: textures.wallpaper, color: wallColor });
+
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.45), wallMat);
+        backWall.position.set(cx, h / 2, -d / 2);
+        houseGroup.add(backWall);
+
+        const frontWallMat = new THREE.MeshLambertMaterial({
+            map: textures.wallpaper,
+            color: wallColor,
+            transparent: true,
+            opacity: 1.0
+        });
+        const frontWall = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.45), frontWallMat);
+        frontWall.position.set(cx, h / 2, d / 2);
+        houseGroup.add(frontWall);
+        frontWallsList.push({ mesh: frontWall, roomId: room.id, z: d / 2 });
+
+        if (options.outerWest) {
+            const westWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, h, d), wallMat);
+            westWall.position.set(cx - w / 2, h / 2, 0);
+            houseGroup.add(westWall);
+        }
+
+        if (options.outerEast) {
+            const eastWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, h, d), wallMat);
+            eastWall.position.set(cx + w / 2, h / 2, 0);
+            houseGroup.add(eastWall);
+        }
+
+        const trimMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+        const backTrim = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, 0.52), trimMat);
+        backTrim.position.set(cx, 0.125, -d / 2);
+        houseGroup.add(backTrim);
+
+        const ptLight1 = new THREE.PointLight(lightColor, 1.05, 26);
+        ptLight1.position.set(cx - w * 0.2, 4.3, 0);
+        houseGroup.add(ptLight1);
+
+        const ptLight2 = new THREE.PointLight(lightColor, 0.85, 26);
+        ptLight2.position.set(cx + w * 0.2, 4.3, 2);
+        houseGroup.add(ptLight2);
+    }
+
+    function buildHouseWorld() {
+        scene.add(houseGroup);
+        interactables = [];
+        frontWallsList = [];
+
+        // Pareti divisorie solide con porte aperte tra le 4 stanze:
+        buildSolidDividerWall(-14.5, 0x4c1d95, 4.4, 20);
+        buildSolidDividerWall(15.0, 0x475569, 4.4, 20);
+        buildSolidDividerWall(45.5, 0x334155, 4.4, 22);
+
+        // --- STANZA 1 (CENTRO-SINISTRA): IL SALONE (11 MOBILI/CASSETTI ISPEZIONABILI) ---
+        const r0 = ROOMS[0];
+        textures.wood.repeat.set(8, 8);
+        buildRoomShell(r0, new THREE.MeshLambertMaterial({ map: textures.wood, color: 0x854d27 }), 0x64748b, 0xffedd5);
+
+        const salonRug = new THREE.Mesh(
+            new THREE.PlaneGeometry(8.5, 5.5),
+            new THREE.MeshLambertMaterial({ color: 0x7f1d1d })
+        );
+        salonRug.rotation.x = -Math.PI / 2;
+        salonRug.position.set(0, 0.02, 2.2);
+        houseGroup.add(salonRug);
+
+        const sofaMat = new THREE.MeshLambertMaterial({ color: 0x991b1b });
+        const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.75, 1.7), sofaMat);
+        sofaBase.position.set(-2.2, 0.37, 3.2);
+        houseGroup.add(sofaBase);
+        const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(5.4, 1.35, 0.42), sofaMat);
+        sofaBack.position.set(-2.2, 0.88, 3.85);
+        houseGroup.add(sofaBack);
+
+        const tvMesh = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 1.1), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+        tvMesh.position.set(-2.5, 1.6, -8.2);
+        houseGroup.add(tvMesh);
+        const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.95), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        tvScreen.position.set(-2.5, 1.6, -7.64);
+        houseGroup.add(tvScreen);
+
+        // Parete Nord Salone
+        addBookshelfFurniture(0, 'salone_libreria_sx', 'Libreria Grande Ovest', -9.2, -8.4, 0);
+        addInteractiveFurniture(0, 'salone_credenza', 'Credenza Antica', -6.0, 0, -8.4, 2.3, 1.3, 1.1, 0x92400e);
+        addInteractiveFurniture(0, 'salone_tv', 'Mobile TV Salone', -2.5, 0, -8.4, 2.6, 1.0, 1.2, 0x78350f);
+        addInteractiveFurniture(0, 'salone_cassettiera', 'Cassettiera Centrale', 1.2, 0, -8.4, 2.1, 1.4, 1.1, 0x713f12);
+        addBookshelfFurniture(0, 'salone_libreria_dx', 'Libreria Studio Est', 4.6, -8.4, 0);
+        addInteractiveFurniture(0, 'salone_scrivania', 'Scrivania del Salone', 8.2, 0, -7.8, 2.4, 1.05, 1.2, 0x854d0e);
+        // Centro e Zona Sud Salone
+        addInteractiveFurniture(0, 'salone_tavolino', 'Tavolino Basso Divano', -2.2, 0, 1.2, 2.2, 0.65, 1.1, 0x5c3a21);
+        addInteractiveFurniture(0, 'salone_comodino_sx', 'Comodino Angolo Sud-Ovest', -9.5, 0, 6.8, 1.4, 0.95, 1.1, 0x78350f);
+        addInteractiveFurniture(0, 'salone_baule_sud', 'Baule Legno Salone', -4.2, 0, 7.6, 2.2, 0.85, 1.1, 0xb45309, true);
+        addInteractiveFurniture(0, 'salone_vetrina_sud', 'Madia Bassa Salone', 3.5, 0, 7.6, 2.4, 1.05, 1.1, 0x713f12);
+        addBookshelfFurniture(0, 'salone_libreria_sud_est', 'Libreria Angolo Sud-Est', 9.2, 7.2, Math.PI);
+
+        // --- STANZA 4 (A SINISTRA DEL SALONE): STANZA DELLA PINZA ---
+        const r3 = ROOMS[3];
+        textures.carpet.repeat.set(6, 6);
+        buildRoomShell(r3, new THREE.MeshLambertMaterial({ map: textures.carpet }), 0x311042, 0xe879f9, { outerWest: true });
+
+        const clawGroup = new THREE.Group();
+        clawGroup.position.set(-26, 0, -1.8);
+
+        const baseMachine = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.35, 2.2), new THREE.MeshLambertMaterial({ color: 0xc026d3 }));
+        baseMachine.position.y = 0.68;
+        clawGroup.add(baseMachine);
+
+        const glassCase = new THREE.Mesh(
+            new THREE.BoxGeometry(2.4, 1.7, 2.1),
+            new THREE.MeshPhongMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35, shininess: 100 })
+        );
+        glassCase.position.y = 2.2;
+        clawGroup.add(glassCase);
+
+        const topCap = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 2.3), new THREE.MeshLambertMaterial({ color: 0xfacc15, emissive: 0x713f12 }));
+        topCap.position.y = 3.25;
+        clawGroup.add(topCap);
+
+        houseGroup.add(clawGroup);
+
+        interactables.push({
+            id: 'claw_machine',
+            room: 3,
+            type: 'claw',
+            label: 'Gioca alla Pinza Meccanica 3D',
+            pos: new THREE.Vector3(-26, 0, 0.3),
+            worldCenter: new THREE.Vector3(-26, 1.8, -1.8),
+            mesh: clawGroup
+        });
+
+        // --- STANZA 2 (A DESTRA DEL SALONE): SALA BAR & BILIARDO (9 MOBILI/CASSETTI ISPEZIONABILI) ---
+        const r1 = ROOMS[1];
+        textures.checker.repeat.set(8, 8);
+        buildRoomShell(r1, new THREE.MeshLambertMaterial({ map: textures.checker }), 0x475569, 0xfde68a);
+
+        const poolBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.88, 5.0), new THREE.MeshLambertMaterial({ color: 0x5c3a21 }));
+        poolBase.position.set(24.5, 0.44, 1.5);
+        houseGroup.add(poolBase);
+        const poolFelt = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.1, 4.6), new THREE.MeshLambertMaterial({ color: 0x15803d }));
+        poolFelt.position.set(24.5, 0.92, 1.5);
+        houseGroup.add(poolFelt);
+        [0xffffff, 0xeab308, 0xdc2626, 0x2563eb, 0x111111, 0x16a34a].forEach((c, idx) => {
+            const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshBasicMaterial({ color: c }));
+            ball.position.set(24.0 + (idx % 3) * 0.42, 1.06, 0.7 + Math.floor(idx / 3) * 0.5);
+            houseGroup.add(ball);
+        });
+
+        const barCounter = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.2, 1.3), new THREE.MeshLambertMaterial({ color: 0x451a03 }));
+        barCounter.position.set(34.5, 0.6, -2.5);
+        houseGroup.add(barCounter);
+
+        [32.5, 34.5, 36.5].forEach(sx => {
+            const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.78, 10), new THREE.MeshLambertMaterial({ color: 0x991b1b }));
+            stool.position.set(sx, 0.39, -1.2);
+            houseGroup.add(stool);
+        });
+
+        // Parete Nord Sala Bar & Biliardo
+        addBookshelfFurniture(1, 'bar_libreria_1', 'Libreria Club Biliardo', 20.8, -8.4, 0);
+        addInteractiveFurniture(1, 'biliardo_porta_stecche', 'Cassettiera Stecche', 24.2, 0, -8.4, 2.2, 1.1, 1.1, 0x713f12);
+        addInteractiveFurniture(1, 'bar_cassa', 'Mobile Registratore', 27.6, 0, -8.4, 2.0, 1.15, 1.1, 0x854d0e);
+        addInteractiveFurniture(1, 'bar_mobile_1', 'Cassetto Bancone Bar', 31.2, 0, -8.4, 2.2, 1.15, 1.1, 0x78350f);
+        addInteractiveFurniture(1, 'bar_mobile_2', 'Credenza Liquori Pregiati', 34.8, 0, -8.4, 2.2, 1.3, 1.1, 0x92400e);
+        addBookshelfFurniture(1, 'bar_libreria_2', 'Scaffale Vinili & Libri', 38.4, -8.4, 0);
+        // Zona Sud Sala Bar & Biliardo
+        addInteractiveFurniture(1, 'bar_cassa_scorte', 'Cassa Scorte Bar', 20.5, 0, 7.2, 1.7, 0.95, 1.2, 0xb45309, true);
+        addInteractiveFurniture(1, 'bar_tavolino_lounge', 'Mobiletto Lounge Biliardo', 29.5, 0, 7.4, 2.2, 1.0, 1.1, 0x5c3a21);
+        addInteractiveFurniture(1, 'bar_frigo_retro', 'Frigobar Vintage', 36.8, 0, 7.2, 1.8, 1.35, 1.1, 0x991b1b);
+
+        // --- STANZA 3 (ESTREMA DESTRA): IL GARAGE CON IL GIAGUARO (8 MOBILI/CASSETTI ISPEZIONABILI) ---
+        const r2 = ROOMS[2];
+        textures.concrete.repeat.set(10, 10);
+        buildRoomShell(r2, new THREE.MeshLambertMaterial({ map: textures.concrete }), 0x334155, 0xf8fafc, { outerEast: true });
+
+        const jaguarCar = buildJaguarCarMesh();
+        jaguarCar.position.set(62, 0, 1.2);
+        jaguarCar.rotation.y = Math.PI / 6;
+        houseGroup.add(jaguarCar);
+
+        interactables.push({
+            id: 'il_giaguaro',
+            room: 2,
+            type: 'car',
+            label: 'Entra nel Giaguaro',
+            pos: new THREE.Vector3(62, 0, 1.2),
+            worldCenter: new THREE.Vector3(62, 1.2, 1.2),
+            mesh: jaguarCar,
+            isOpen: false
+        });
+
+        // Parete Nord Garage
+        addInteractiveFurniture(2, 'garage_attrezzi', 'Cassettiera Attrezzi Rossa', 52.0, 0, -9.2, 2.4, 1.3, 1.2, 0xb91c1c);
+        addInteractiveFurniture(2, 'garage_scatola_1', 'Scatolone Ricambi V8', 56.0, 0, -9.4, 1.6, 1.05, 1.4, 0xb45309, true);
+        addInteractiveFurniture(2, 'garage_banco', 'Banco da Lavoro Garage', 60.5, 0, -9.2, 2.8, 1.15, 1.2, 0x475569);
+        addInteractiveFurniture(2, 'garage_scatola_2', 'Cassa Pezzi Speciali', 65.0, 0, -9.4, 1.6, 1.05, 1.4, 0xd97706, true);
+        addBookshelfFurniture(2, 'garage_libreria_manuali', 'Scaffale Manuali Officina', 69.5, -9.2, 0);
+        // Zona Sud & Est Garage
+        addInteractiveFurniture(2, 'garage_armadietto_sud', 'Armadietto Meccanico', 52.5, 0, 8.2, 2.2, 1.4, 1.1, 0x334155);
+        addInteractiveFurniture(2, 'garage_cassa_olio', 'Cassa Oli & Lubrificanti', 60.5, 0, 8.4, 1.8, 0.95, 1.3, 0xb45309, true);
+        addInteractiveFurniture(2, 'garage_cassettiera_est', 'Cassettiera Gomme & Cerchi', 69.5, 0, 8.2, 2.3, 1.25, 1.1, 0x991b1b);
+    }
+
+    // ==================== SCENA 3D ABITACOLO PRIMA PERSONA DEL GIAGUARO ====================
+    function buildCarCockpit3D() {
+        carCockpitGroup = new THREE.Group();
+        carCockpitGroup.visible = false;
+        scene.add(carCockpitGroup);
+
+        const cabinAmbient = new THREE.AmbientLight(0xe2e8f0, 0.9);
+        carCockpitGroup.add(cabinAmbient);
+
+        const garageSpot1 = new THREE.PointLight(0xfef3c7, 1.3, 25);
+        garageSpot1.position.set(-2.5, 4.2, -5.5);
+        carCockpitGroup.add(garageSpot1);
+
+        const garageSpot2 = new THREE.PointLight(0xfef3c7, 1.1, 25);
+        garageSpot2.position.set(2.5, 4.2, -5.5);
+        carCockpitGroup.add(garageSpot2);
+
+        // --- AMBIENTE ESTERNO DEL GARAGE VISIBILE ATTRAVERSO IL PARABREZZA ---
+        const extFloor = new THREE.Mesh(
+            new THREE.PlaneGeometry(18, 16),
+            new THREE.MeshLambertMaterial({ map: textures.concrete, color: 0x475569 })
+        );
+        extFloor.rotation.x = -Math.PI / 2;
+        extFloor.position.set(0, -0.4, -7);
+        carCockpitGroup.add(extFloor);
+
+        const frontGarageWall = new THREE.Mesh(
+            new THREE.BoxGeometry(18, 6.5, 0.4),
+            new THREE.MeshLambertMaterial({ map: textures.wallpaper, color: 0x334155 })
+        );
+        frontGarageWall.position.set(0, 2.8, -11.5);
+        carCockpitGroup.add(frontGarageWall);
+
+        const wallStripe = new THREE.Mesh(
+            new THREE.BoxGeometry(18, 0.45, 0.45),
+            new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+        );
+        wallStripe.position.set(0, 1.6, -11.45);
+        carCockpitGroup.add(wallStripe);
+
+        const shelfRack = new THREE.Mesh(
+            new THREE.BoxGeometry(3.2, 2.8, 0.9),
+            new THREE.MeshLambertMaterial({ color: 0x1e293b })
+        );
+        shelfRack.position.set(-3.2, 1.0, -10.4);
+        carCockpitGroup.add(shelfRack);
+
+        [-3.9, -3.2, -2.5].forEach((tx) => {
+            const tire = new THREE.Mesh(
+                new THREE.TorusGeometry(0.32, 0.12, 8, 16),
+                new THREE.MeshLambertMaterial({ color: 0x09090b })
+            );
+            tire.position.set(tx, 2.65, -10.2);
+            carCockpitGroup.add(tire);
+        });
+
+        const toolChest = new THREE.Mesh(
+            new THREE.BoxGeometry(2.6, 1.4, 0.9),
+            new THREE.MeshLambertMaterial({ color: 0xb91c1c })
+        );
+        toolChest.position.set(2.8, 0.3, -10.4);
+        carCockpitGroup.add(toolChest);
+
+        const neonTube = new THREE.Mesh(
+            new THREE.BoxGeometry(4.2, 0.14, 0.14),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        neonTube.position.set(0, 4.3, -10.8);
+        carCockpitGroup.add(neonTube);
+
+        // --- COFANO ROSSO LUCIDO DEL GIAGUARO IN PRIMO PIANO OLTRE IL PARABREZZA ---
+        const hoodMat = new THREE.MeshPhongMaterial({ color: 0xdc2626, shininess: 100, specular: 0xffcccc });
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.25, 2.6), hoodMat);
+        hood.position.set(0, 0.62, -2.75);
+        hood.rotation.x = 0.08;
+        carCockpitGroup.add(hood);
+
+        [-0.65, 0.65].forEach(rx => {
+            const rib = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 2.2), hoodMat);
+            rib.position.set(rx, 0.76, -2.75);
+            rib.rotation.x = 0.08;
+            carCockpitGroup.add(rib);
+        });
+
+        const wiperMat = new THREE.MeshLambertMaterial({ color: 0x09090b });
+        const wiperL = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.03, 0.04), wiperMat);
+        wiperL.position.set(-0.45, 0.86, -1.52);
+        wiperL.rotation.z = 0.12;
+        const wiperR = wiperL.clone();
+        wiperR.position.x = 0.45;
+        carCockpitGroup.add(wiperL, wiperR);
+
+        const glassPane = new THREE.Mesh(
+            new THREE.PlaneGeometry(3.2, 1.55),
+            new THREE.MeshPhongMaterial({
+                color: 0xbae6fd,
+                transparent: true,
+                opacity: 0.11,
+                shininess: 120,
+                depthWrite: false
+            })
+        );
+        glassPane.position.set(0, 1.48, -1.45);
+        glassPane.rotation.x = -0.35;
+        carCockpitGroup.add(glassPane);
+
+        // --- CRUSCOTTO 3D SUPERIORE IN PRIMO PIANO DOVE POGGIANO FISICAMENTE I COLLEZIONABILI ---
+        const dashMat = new THREE.MeshLambertMaterial({ color: 0x171717 });
+        const dashTrimMat = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+
+        const dashTop = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.34, 1.05), dashMat);
+        dashTop.position.set(0, 0.72, -1.08);
+        carCockpitGroup.add(dashTop);
+
+        const dashStripe = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.04, 0.05), dashTrimMat);
+        dashStripe.position.set(0, 0.895, -0.56);
+        carCockpitGroup.add(dashStripe);
+
+        // Palpebra strumentazione lato guida (a sinistra, lascia tutto il centro e destra liberi per gli oggetti 3D!)
+        const clusterHood = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.22, 0.55), dashMat);
+        clusterHood.position.set(-0.88, 0.94, -0.92);
+        carCockpitGroup.add(clusterHood);
+    }
+
+    // Popola sul cruscotto 3D i veri modellini fisici degli oggetti collezionabili raccolti, ben visibili sopra la plancia
+    function populate3DDashboardCollectibles() {
+        if (!carCockpitGroup) return;
+
+        carDashboardInteractables.forEach(item => {
+            carCockpitGroup.remove(item.mesh);
+        });
+        carDashboardInteractables = [];
+
+        // Posizionamento ben alto (Y = 0.89) e ben distanziato lungo la parte centrale e destra del cruscotto 3D
+        const slots = [
+            { colId: 'olive', x: -0.34, z: -0.96, scale: 0.36 },
+            { colId: 'miniatura', x: 0.06, z: -0.94, scale: 0.40 },
+            { colId: 'vodka', x: 0.44, z: -0.98, scale: 0.36 },
+            { colId: 'patata', x: 0.78, z: -0.94, scale: 0.36 },
+            { colId: 'palla8', x: -0.56, z: -1.16, scale: 0.34 },
+            { colId: 'pupazzo_s', x: 1.08, z: -0.96, scale: 0.38 }
+        ];
+
+        slots.forEach(slot => {
+            if (gameState.foundCollectibles.includes(slot.colId)) {
+                const colData = COLLECTIBLES[slot.colId];
+                const objMesh = buildCollectible3DModel(slot.colId);
+                objMesh.scale.set(slot.scale, slot.scale, slot.scale);
+                objMesh.position.set(slot.x, 0.89, slot.z);
+                objMesh.rotation.y = slot.x * -0.4;
+                carCockpitGroup.add(objMesh);
+
+                carDashboardInteractables.push({
+                    colId: slot.colId,
+                    data: colData,
+                    mesh: objMesh
+                });
+            }
+        });
+    }
+
+    // Vetrina 3D per Menu e Selezione Personaggio
+    let showcaseGroup = new THREE.Group();
+    function buildMenuShowcase() {
+        scene.add(showcaseGroup);
+        const pedestal = new THREE.Mesh(
+            new THREE.CylinderGeometry(3.2, 3.6, 0.4, 24),
+            new THREE.MeshPhongMaterial({ color: 0x1e293b, shininess: 80 })
+        );
+        pedestal.position.set(0, -0.2, 0);
+        showcaseGroup.add(pedestal);
+
+        const ring = new THREE.Mesh(
+            new THREE.RingGeometry(3.1, 3.3, 32),
+            new THREE.MeshBasicMaterial({ color: 0x3b82f6, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.02;
+        showcaseGroup.add(ring);
+
+        menuCarGroup = buildJaguarCarMesh();
+        menuCarGroup.position.set(1.2, 0, 0);
+        menuCarGroup.rotation.y = -Math.PI / 4;
+        showcaseGroup.add(menuCarGroup);
+    }
+
+    function updatePreviewCharacterMesh(charId) {
+        if (previewCharGroup) {
+            showcaseGroup.remove(previewCharGroup);
+        }
+        previewCharGroup = buildCharacterMesh(charId);
+        previewCharGroup.position.set(-1.3, 0, 0.4);
+        previewCharGroup.scale.set(1.25, 1.25, 1.25);
+        showcaseGroup.add(previewCharGroup);
+    }
+
+    // ==================== 7. DISTRIBUZIONE CASUALE OGGETTI NEI 28 MOBILI/CASSETTI ====================
+    function randomizeHouseLoot() {
+        const drawerItems = interactables.filter(it => it.type === 'drawer');
+        const ids = drawerItems.map(d => d.id);
+
+        for (let i = ids.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [ids[i], ids[j]] = [ids[j], ids[i]];
+        }
+
+        const contents = {};
+        let idx = 0;
+
+        // 1. La Chiave del Giaguaro
+        contents[ids[idx++]] = { type: 'key' };
+
+        // 2. I 5 collezionabili della casa
+        const houseColKeys = ['olive', 'miniatura', 'vodka', 'patata', 'palla8'];
+        houseColKeys.forEach(colKey => {
+            if (idx < ids.length) {
+                contents[ids[idx++]] = { type: 'collectible', id: colKey };
+            }
+        });
+
+        // 3. Mazzette di soldi in circa il 65% dei cassetti rimanenti
+        while (idx < ids.length) {
+            if (Math.random() < 0.65) {
+                const amount = [10, 15, 20, 25, 30][Math.floor(Math.random() * 5)];
+                contents[ids[idx++]] = { type: 'money', amount };
+            } else {
+                contents[ids[idx++]] = { type: 'empty' };
+            }
+        }
+
+        gameState.drawerContents = contents;
+        gameState.openedDrawers = [];
+    }
+
+    function syncDrawerVisualStates() {
+        interactables.forEach(it => {
+            if (it.type === 'drawer') {
+                const alreadyOpen = gameState.openedDrawers.includes(it.id);
+                it.isOpen = alreadyOpen;
+                it.openProgress = alreadyOpen ? 1 : 0;
+                if (it.animObj) {
+                    if (it.isBox) {
+                        it.animObj.position.y = alreadyOpen ? 1.45 : 1.1;
+                        it.animObj.rotation.x = alreadyOpen ? -0.45 : 0;
+                    } else {
+                        it.animObj.position.z = alreadyOpen ? 0.62 : 0.1;
+                    }
+                }
+            }
+        });
+    }
+
+    // ==================== 8. CONTROLLI GIOCATORE (JOYSTICK MOBILE + TASTIERA) ====================
+    const inputState = {
+        joyX: 0,
+        joyY: 0,
+        keys: {}
+    };
+
+    function setupControls() {
+        const zone = document.getElementById('joystick-zone');
+        const knob = document.getElementById('joystick-knob');
+        let activeTouchId = null;
+        const maxRadius = 42;
+
+        function updateKnob(clientX, clientY) {
+            const rect = zone.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxRadius) {
+                dx = (dx / dist) * maxRadius;
+                dy = (dy / dist) * maxRadius;
+            }
+            knob.style.transform = `translate(${dx}px, ${dy}px)`;
+            inputState.joyX = dx / maxRadius;
+            inputState.joyY = dy / maxRadius;
+        }
+
+        function resetKnob() {
+            activeTouchId = null;
+            knob.style.transform = 'translate(0px, 0px)';
+            inputState.joyX = 0;
+            inputState.joyY = 0;
+        }
+
+        zone.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (activeTouchId === null && e.changedTouches.length > 0) {
+                const t = e.changedTouches[0];
+                activeTouchId = t.identifier;
+                updateKnob(t.clientX, t.clientY);
+            }
+        }, { passive: false });
+
+        zone.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                if (t.identifier === activeTouchId) {
+                    updateKnob(t.clientX, t.clientY);
+                    break;
+                }
+            }
+        }, { passive: false });
+
+        zone.addEventListener('touchend', (e) => {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === activeTouchId) {
+                    resetKnob();
+                    break;
+                }
+            }
+        });
+        zone.addEventListener('touchcancel', resetKnob);
+
+        let mouseDown = false;
+        zone.addEventListener('mousedown', (e) => {
+            mouseDown = true;
+            updateKnob(e.clientX, e.clientY);
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (mouseDown) updateKnob(e.clientX, e.clientY);
+        });
+        window.addEventListener('mouseup', () => {
+            if (mouseDown) {
+                mouseDown = false;
+                resetKnob();
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            inputState.keys[e.code] = true;
+            if ((e.code === 'Space' || e.code === 'KeyE') && currentMode === 'game') {
+                triggerContextAction();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            inputState.keys[e.code] = false;
+        });
+
+        document.getElementById('btn-action').addEventListener('click', (e) => {
+            e.preventDefault();
+            triggerContextAction();
+        });
+    }
+
+    // ==================== 9. INTERAZIONI CON MOBILI, PINZA E GIAGUARO ====================
+    let nearestInteractable = null;
+
+    function triggerContextAction() {
+        if (!nearestInteractable) {
+            sfx.error();
+            showToast('Avvicinati a un mobile, alla pinza o al Giaguaro!');
+            return;
+        }
+
+        const item = nearestInteractable;
+
+        if (item.type === 'drawer') {
+            if (item.isOpen) {
+                sfx.click();
+                showToast('Hai già controllato questo mobile.');
+                return;
+            }
+            sfx.drawerOpen();
+            item.isOpen = true;
+            gameState.openedDrawers.push(item.id);
+
+            const content = gameState.drawerContents[item.id] || { type: 'empty' };
+            spawnLootAnimation(item.worldCenter, content.type);
+
+            setTimeout(() => {
+                if (content.type === 'key') {
+                    gameState.hasKey = true;
+                    sfx.jackpot();
+                    openDiscoveryModal(
+                        'OGGETTO FONDAMENTALE!',
+                        'Chiave del Giaguaro',
+                        'Finalmente! Questa chiave con il portachiavi rosso apre IL GIAGUARO parcheggiato nel garage!',
+                        'key'
+                    );
+                } else if (content.type === 'collectible') {
+                    const col = COLLECTIBLES[content.id];
+                    if (col && !gameState.foundCollectibles.includes(col.id)) {
+                        gameState.foundCollectibles.push(col.id);
+                    }
+                    sfx.discovery();
+                    openDiscoveryModal('COLLEZIONABILE TROVATO!', col.name, col.desc, col.id);
+                } else if (content.type === 'money') {
+                    gameState.money += content.amount;
+                    sfx.coin();
+                    openDiscoveryModal(
+                        'BOTTINO TROVATO!',
+                        `+${content.amount} Euro`,
+                        `Hai trovato una mazzetta da ${content.amount}€! Usali nel Negozio Outfit per sbloccare nuovi look.`,
+                        'money'
+                    );
+                } else {
+                    showToast('Cassetto vuoto... solo un po\' di polvere anni 2000.');
+                }
+                saveGame();
+            }, 350);
+        }
+        else if (item.type === 'claw') {
+            sfx.click();
+            openClawMachineScreen();
+        }
+        else if (item.type === 'car') {
+            if (!gameState.hasKey) {
+                sfx.error();
+                showToast('IL GIAGUARO non si può aprire senza chiave! Cercala nei cassetti della casa.');
+                return;
+            }
+            sfx.carStart();
+            openCarInteriorScreen();
+        }
+    }
+
+    function spawnLootAnimation(worldPos, type) {
+        if (animatedLootMesh) {
+            scene.remove(animatedLootMesh);
+        }
+        const color = type === 'key' ? 0xfacc15 : type === 'collectible' ? 0x38bdf8 : type === 'money' ? 0x22c55e : 0x94a3b8;
+        const geo = type === 'key' ? new THREE.TorusGeometry(0.28, 0.08, 8, 16) : new THREE.OctahedronGeometry(0.32);
+        const mat = new THREE.MeshBasicMaterial({ color });
+        animatedLootMesh = new THREE.Mesh(geo, mat);
+        animatedLootMesh.position.set(worldPos.x, worldPos.y + 0.4, worldPos.z + 0.3);
+        scene.add(animatedLootMesh);
+        animatedLootTimer = 1.2;
+    }
+
+    // ==================== 10. MINIGIOCO PINZA MECCANICA 3D (THREE.JS REAL-TIME) ====================
+    let clawScene, clawCamera, clawRenderer;
+    let clawCarriage3D, clawCable3D, clawFingerL, clawFingerR, clawGrabbed3D = null;
+    let clawTargetX = 0; // -1.6 .. +1.6
+    let clawTargetZ = 0; // -0.9 .. +0.9
+    let clawBusy = false;
+    let clawScreenOpen = false;
+    let clawPrizes3D = [];
+
+    function initClaw3DViewport() {
+        const container = document.getElementById('claw-3d-viewport');
+        if (!container) return;
+
+        clawScene = new THREE.Scene();
+        clawScene.background = new THREE.Color(0x0b061a);
+
+        clawCamera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 30);
+        clawCamera.position.set(0, 2.35, 4.7);
+        clawCamera.lookAt(0, 1.35, 0);
+
+        clawRenderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+        clawRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        container.appendChild(clawRenderer.domElement);
+
+        // Illuminazione neon interna della cabina 3D
+        const amb = new THREE.AmbientLight(0xf3e8ff, 0.75);
+        clawScene.add(amb);
+
+        const topNeon = new THREE.PointLight(0xf0abfc, 1.35, 12);
+        topNeon.position.set(0, 3.3, 0.5);
+        clawScene.add(topNeon);
+
+        const frontLight = new THREE.DirectionalLight(0xffffff, 0.9);
+        frontLight.position.set(2, 4, 5);
+        clawScene.add(frontLight);
+
+        // Pareti interne cabina arcade
+        const floor = new THREE.Mesh(
+            new THREE.BoxGeometry(4.2, 0.2, 2.6),
+            new THREE.MeshLambertMaterial({ color: 0x1e1b4b })
+        );
+        floor.position.set(0, 0.0, 0);
+        clawScene.add(floor);
+
+        const backPanel = new THREE.Mesh(
+            new THREE.PlaneGeometry(4.2, 3.6),
+            new THREE.MeshLambertMaterial({ color: 0x170d2e })
+        );
+        backPanel.position.set(0, 1.8, -1.25);
+        clawScene.add(backPanel);
+
+        // Tubi neon agli angoli della cabina
+        const neonMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+        [[-2.02, -1.18], [2.02, -1.18], [-2.02, 1.18], [2.02, 1.18]].forEach(([nx, nz]) => {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.5, 8), neonMat);
+            pole.position.set(nx, 1.75, nz);
+            clawScene.add(pole);
+        });
+
+        // Binario orizzontale metallico superiore
+        const rail = new THREE.Mesh(
+            new THREE.BoxGeometry(3.9, 0.14, 0.16),
+            new THREE.MeshPhongMaterial({ color: 0x94a3b8, shininess: 90 })
+        );
+        rail.position.set(0, 3.15, 0);
+        clawScene.add(rail);
+
+        // Carrello mobile + Cavo + Pinza 3D Articolata
+        clawCarriage3D = new THREE.Group();
+        clawCarriage3D.position.set(0, 3.12, 0);
+        clawScene.add(clawCarriage3D);
+
+        const motorBox = new THREE.Mesh(
+            new THREE.BoxGeometry(0.46, 0.26, 0.36),
+            new THREE.MeshPhongMaterial({ color: 0xfacc15, shininess: 80 })
+        );
+        clawCarriage3D.add(motorBox);
+
+        clawCable3D = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.025, 0.025, 1, 8),
+            new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+        );
+        clawCable3D.position.y = -0.35;
+        clawCable3D.scale.y = 0.45;
+        clawCarriage3D.add(clawCable3D);
+
+        // Testa della pinza 3D con chele metalliche
+        const clawHead3D = new THREE.Group();
+        clawHead3D.position.y = -0.58;
+        clawCarriage3D.add(clawHead3D);
+        clawCarriage3D.userData.head = clawHead3D;
+
+        const hub = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.16, 0.18, 12),
+            new THREE.MeshPhongMaterial({ color: 0xdc2626, shininess: 90 })
+        );
+        clawHead3D.add(hub);
+
+        const armMat = new THREE.MeshPhongMaterial({ color: 0xcbd5e1, shininess: 100 });
+        clawFingerL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.08), armMat);
+        clawFingerL.position.set(-0.18, -0.22, 0);
+        clawFingerL.rotation.z = 0.35;
+
+        clawFingerR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.08), armMat);
+        clawFingerR.position.set(0.18, -0.22, 0);
+        clawFingerR.rotation.z = -0.35;
+
+        const clawFingerBack = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.06), armMat);
+        clawFingerBack.position.set(0, -0.22, -0.16);
+        clawFingerBack.rotation.x = 0.35;
+
+        clawHead3D.add(clawFingerL, clawFingerR, clawFingerBack);
+
+        // Popola la vasca della cabina con veri modellini 3D (Pupazzo S', Mazzette Soldi, Chip Codice, Capsule)
+        clawPrizes3D = [];
+        const itemsLayout = [
+            { type: 'pupazzo_s', x: -1.25, z: -0.35, s: 0.55 },
+            { type: 'money', x: -0.65, z: 0.35, s: 0.72 },
+            { type: 'secret_chip', x: 0.05, z: -0.25, s: 0.65 },
+            { type: 'pupazzo_s', x: 0.75, z: 0.30, s: 0.55 },
+            { type: 'money', x: 1.35, z: -0.30, s: 0.72 },
+            { type: 'absurd', x: -1.40, z: 0.45, s: 0.65 },
+            { type: 'absurd', x: -0.15, z: 0.48, s: 0.65 },
+            { type: 'absurd', x: 0.62, z: -0.48, s: 0.65 },
+            { type: 'absurd', x: 1.42, z: 0.42, s: 0.65 }
+        ];
+
+        itemsLayout.forEach((it, idx) => {
+            const m = buildCollectible3DModel(it.type);
+            m.scale.set(it.s, it.s, it.s);
+            m.position.set(it.x, 0.12, it.z);
+            m.rotation.y = idx * 0.7;
+            clawScene.add(m);
+            clawPrizes3D.push(m);
+        });
+    }
+
+    function resizeClaw3DViewport() {
+        const container = document.getElementById('claw-3d-viewport');
+        if (!container || !clawRenderer || !clawCamera) return;
+        const w = container.clientWidth || 640;
+        const h = container.clientHeight || 300;
+        clawCamera.aspect = w / h;
+        clawCamera.updateProjectionMatrix();
+        clawRenderer.setSize(w, h);
+    }
+
+    function openClawMachineScreen() {
+        document.getElementById('screen-claw').classList.remove('hidden');
+        clawScreenOpen = true;
+        clawTargetX = 0;
+        clawTargetZ = 0;
+        clawBusy = false;
+        if (clawGrabbed3D && clawCarriage3D) {
+            clawCarriage3D.userData.head.remove(clawGrabbed3D);
+            clawGrabbed3D = null;
+        }
+        document.getElementById('claw-status-text').textContent = 'MUOVI LA PINZA 3D E PREMI PESCA!';
+        resizeClaw3DViewport();
+    }
+
+    function setupClawMachineEvents() {
+        document.getElementById('btn-close-claw').addEventListener('click', () => {
+            if (clawBusy) return;
+            sfx.click();
+            clawScreenOpen = false;
+            document.getElementById('screen-claw').classList.add('hidden');
+        });
+
+        document.getElementById('btn-claw-left').addEventListener('click', () => {
+            if (clawBusy) return;
+            sfx.clawMove();
+            clawTargetX = Math.max(-1.55, clawTargetX - 0.35);
+        });
+
+        document.getElementById('btn-claw-right').addEventListener('click', () => {
+            if (clawBusy) return;
+            sfx.clawMove();
+            clawTargetX = Math.min(1.55, clawTargetX + 0.35);
+        });
+
+        document.getElementById('btn-claw-back').addEventListener('click', () => {
+            if (clawBusy) return;
+            sfx.clawMove();
+            clawTargetZ = Math.max(-0.75, clawTargetZ - 0.32);
+        });
+
+        document.getElementById('btn-claw-fwd').addEventListener('click', () => {
+            if (clawBusy) return;
+            sfx.clawMove();
+            clawTargetZ = Math.min(0.75, clawTargetZ + 0.32);
+        });
+
+        document.getElementById('btn-claw-drop').addEventListener('click', () => {
+            if (clawBusy) return;
+            clawBusy = true;
+            sfx.drawerOpen();
+
+            const statusText = document.getElementById('claw-status-text');
+            statusText.textContent = 'DISCESA PINZA 3D IN CORSO...';
+
+            if (clawGrabbed3D && clawCarriage3D) {
+                clawCarriage3D.userData.head.remove(clawGrabbed3D);
+                clawGrabbed3D = null;
+            }
+
+            // Apre le chele 3D e scende
+            if (clawFingerL && clawFingerR) {
+                clawFingerL.rotation.z = 0.65;
+                clawFingerR.rotation.z = -0.65;
+            }
+
+            const head = clawCarriage3D.userData.head;
+            const startY = -0.58;
+            const bottomY = -2.35;
+            let phase = 'down';
+            let t = 0;
+
+            const animInterval = setInterval(() => {
+                t += 0.08;
+                if (phase === 'down') {
+                    const p = Math.min(1, t);
+                    const curY = startY + (bottomY - startY) * p;
+                    head.position.y = curY;
+                    clawCable3D.scale.y = Math.abs(curY);
+                    clawCable3D.position.y = curY / 2;
+                    if (p >= 1) {
+                        phase = 'grab';
+                        t = 0;
+                        // Chiude le chele 3D attorno al premio
+                        if (clawFingerL && clawFingerR) {
+                            clawFingerL.rotation.z = 0.18;
+                            clawFingerR.rotation.z = -0.18;
+                        }
+                        const outcome = computeClawOutcome();
+                        clawGrabbed3D = buildCollectible3DModel(outcome.modelId);
+                        clawGrabbed3D.scale.set(0.55, 0.55, 0.55);
+                        clawGrabbed3D.position.set(0, -0.45, 0);
+                        head.add(clawGrabbed3D);
+                        clawCarriage3D.userData.pendingOutcome = outcome;
+                    }
+                } else if (phase === 'grab') {
+                    if (t >= 0.35) {
+                        phase = 'up';
+                        t = 0;
+                    }
+                } else if (phase === 'up') {
+                    const p = Math.min(1, t);
+                    const curY = bottomY + (startY - bottomY) * p;
+                    head.position.y = curY;
+                    clawCable3D.scale.y = Math.abs(curY);
+                    clawCable3D.position.y = curY / 2;
+                    if (p >= 1) {
+                        clearInterval(animInterval);
+                        clawBusy = false;
+                        applyClawOutcome(clawCarriage3D.userData.pendingOutcome);
+                    }
+                }
+            }, 30);
+        });
+    }
+
+    function computeClawOutcome() {
+        // 1. Probabilità 1 su 1.000.000: Codice Segreto "C00L4NT1F1C4!!!"
+        if (Math.floor(Math.random() * 1000000) === 0) {
+            return { type: 'secret', modelId: 'secret_chip' };
+        }
+        // 2. Probabilità 1 su 15: Pupazzo "S'"
+        if (Math.floor(Math.random() * 15) === 0) {
+            return { type: 'pupazzo_s', modelId: 'pupazzo_s' };
+        }
+        // 3. Probabilità 1 su 5: Soldi
+        if (Math.floor(Math.random() * 5) === 0) {
+            const prizeMoney = [10, 15, 20, 25][Math.floor(Math.random() * 4)];
+            return { type: 'money', amount: prizeMoney, modelId: 'money' };
+        }
+        // 4. Oggetto assurdo casuale
+        const absurd = ABSURD_CLAW_PRIZES[Math.floor(Math.random() * ABSURD_CLAW_PRIZES.length)];
+        return { type: 'absurd', absurd, modelId: 'absurd' };
+    }
+
+    function applyClawOutcome(outcome) {
+        const statusText = document.getElementById('claw-status-text');
+
+        if (outcome.type === 'secret') {
+            gameState.secretCodeFound = true;
+            saveGame();
+            sfx.jackpot();
+            statusText.textContent = 'CODICE SEGRETO TROVATO: C00L4NT1F1C4!!!';
+            openDiscoveryModal(
+                'PROBABILITÀ 1 SU 1.000.000!',
+                'CODICE: C00L4NT1F1C4!!!',
+                'Complimenti! Hai trovato il codice! Ora vai a sentirti un po\' di buona musica',
+                'secret_chip'
+            );
+        } else if (outcome.type === 'pupazzo_s') {
+            const pup = COLLECTIBLES.pupazzo_s;
+            if (!gameState.foundCollectibles.includes(pup.id)) {
+                gameState.foundCollectibles.push(pup.id);
+            }
+            saveGame();
+            sfx.discovery();
+            statusText.textContent = 'HAI PESCATO IL PUPAZZO "S\'"!';
+            openDiscoveryModal('COLLEZIONABILE RARO (1/15)!', pup.name, pup.desc, pup.id);
+        } else if (outcome.type === 'money') {
+            gameState.money += outcome.amount;
+            saveGame();
+            sfx.coin();
+            statusText.textContent = `HAI PESCATO +${outcome.amount} EURO!`;
+            openDiscoveryModal(
+                'PREMIO IN DENARO (1/5)!',
+                `+${outcome.amount} Euro`,
+                `La pinza 3D ha afferrato una mazzetta da ${outcome.amount}€!`,
+                'money'
+            );
+        } else {
+            sfx.click();
+            statusText.textContent = `PESCATO: ${outcome.absurd.name.toUpperCase()}`;
+            openDiscoveryModal('OGGETTO ASSURDO PESCATO!', outcome.absurd.name, outcome.absurd.desc, 'absurd');
+        }
+    }
+
+    // ==================== 11. ABITACOLO PRIMA PERSONA DEL GIAGUARO & AUTORADIO ====================
+    let wheelAngle = 0;
+
+    function openCarInteriorScreen() {
+        currentMode = 'car';
+        houseGroup.visible = false;
+        showcaseGroup.visible = false;
+        if (playerGroup) playerGroup.visible = false;
+        if (carCockpitGroup) carCockpitGroup.visible = true;
+
+        populate3DDashboardCollectibles();
+
+        document.getElementById('screen-hud').classList.add('hidden');
+        document.getElementById('screen-car').classList.remove('hidden');
+        wheelAngle = 0;
+        updateSteeringWheel();
+
+        const input = document.getElementById('radio-code-input');
+        const display = document.getElementById('radio-screen-text');
+        const unlockedBox = document.getElementById('radio-unlocked-box');
+
+        if (input.value.trim() === 'C00L4NT1F1C4!!!') {
+            display.textContent = 'ACCESSO CONSENTITO ✓';
+            unlockedBox.classList.remove('hidden');
+        } else {
+            display.textContent = 'INSERISCI CODICE SEGRETO';
+            unlockedBox.classList.add('hidden');
+        }
+    }
+
+    function updateSteeringWheel() {
+        const wheel = document.getElementById('steering-wheel');
+        wheel.style.transform = `rotate(${wheelAngle}deg)`;
+    }
+
+    function setupCarInteriorEvents() {
+        document.getElementById('btn-exit-car').addEventListener('click', () => {
+            sfx.click();
+            document.getElementById('screen-car').classList.add('hidden');
+            if (carCockpitGroup) carCockpitGroup.visible = false;
+            switchScreen('game');
+        });
+
+        // Raycasting al tocco sui modellini 3D appoggiati fisicamente sul cruscotto
+        const touchLayer = document.getElementById('car-3d-touch-layer');
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+
+        function handleCockpitTap(clientX, clientY) {
+            if (currentMode !== 'car' || carDashboardInteractables.length === 0) return;
+            pointer.x = (clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(pointer, camera);
+
+            for (let i = 0; i < carDashboardInteractables.length; i++) {
+                const entry = carDashboardInteractables[i];
+                const hits = raycaster.intersectObjects(entry.mesh.children, true);
+                if (hits.length > 0) {
+                    sfx.click();
+                    openDiscoveryModal('OGGETTO SUL CRUSCOTTO 3D', entry.data.name, entry.data.desc, entry.colId);
+                    break;
+                }
+            }
+        }
+
+        touchLayer.addEventListener('click', (e) => {
+            handleCockpitTap(e.clientX, e.clientY);
+        });
+
+        document.getElementById('btn-steer-left').addEventListener('click', () => {
+            sfx.clawMove();
+            wheelAngle = Math.max(-135, wheelAngle - 35);
+            updateSteeringWheel();
+        });
+
+        document.getElementById('btn-steer-right').addEventListener('click', () => {
+            sfx.clawMove();
+            wheelAngle = Math.min(135, wheelAngle + 35);
+            updateSteeringWheel();
+        });
+
+        const wheel = document.getElementById('steering-wheel');
+        let draggingWheel = false;
+        let lastX = 0;
+
+        wheel.addEventListener('touchstart', (e) => {
+            draggingWheel = true;
+            lastX = e.touches[0].clientX;
+        }, { passive: true });
+
+        wheel.addEventListener('touchmove', (e) => {
+            if (!draggingWheel) return;
+            const dx = e.touches[0].clientX - lastX;
+            lastX = e.touches[0].clientX;
+            wheelAngle = Math.max(-150, Math.min(150, wheelAngle + dx * 1.4));
+            updateSteeringWheel();
+        }, { passive: true });
+
+        wheel.addEventListener('touchend', () => { draggingWheel = false; });
+
+        wheel.addEventListener('mousedown', (e) => {
+            draggingWheel = true;
+            lastX = e.clientX;
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (!draggingWheel) return;
+            const dx = e.clientX - lastX;
+            lastX = e.clientX;
+            wheelAngle = Math.max(-150, Math.min(150, wheelAngle + dx * 1.4));
+            updateSteeringWheel();
+        });
+        window.addEventListener('mouseup', () => { draggingWheel = false; });
+
+        // Sblocco autoradio SE E SOLO SE il codice esatto è "C00L4NT1F1C4!!!"
+        document.getElementById('btn-radio-submit').addEventListener('click', () => {
+            const input = document.getElementById('radio-code-input');
+            const display = document.getElementById('radio-screen-text');
+            const unlockedBox = document.getElementById('radio-unlocked-box');
+            const led = document.getElementById('radio-led');
+
+            const val = input.value.trim();
+            if (val === 'C00L4NT1F1C4!!!') {
+                sfx.jackpot();
+                display.textContent = 'FREQUENZA SBLOCCATA ✓';
+                led.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]';
+                unlockedBox.classList.remove('hidden');
+            } else {
+                sfx.error();
+                display.textContent = 'CODICE ERRATO ✕';
+                led.className = 'w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_10px_#ef4444]';
+                unlockedBox.classList.add('hidden');
+                setTimeout(() => {
+                    display.textContent = 'INSERISCI CODICE SEGRETO';
+                }, 1600);
+            }
+        });
+
+        // Tasto COPIA LINK nell'autoradio (funziona solo dopo aver inserito C00L4NT1F1C4!!!)
+        document.getElementById('btn-copy-soundcloud').addEventListener('click', () => {
+            const codeVal = document.getElementById('radio-code-input').value.trim();
+            if (codeVal !== 'C00L4NT1F1C4!!!') {
+                sfx.error();
+                return;
+            }
+            const url = 'https://on.soundcloud.com/hfph1lQxVKqKWAL8MO';
+            copyTextToClipboard(url, 'Link SoundCloud copiato negli appunti!');
+            const btn = document.getElementById('btn-copy-soundcloud');
+            btn.textContent = 'COPIATO ✓';
+            setTimeout(() => {
+                btn.textContent = 'COPIA LINK';
+            }, 2000);
+        });
+    }
+
+    // ==================== 12. GESTIONE MODALI, NEGOZIO E ZAINO ====================
+    let toastTimeout = null;
+    function showToast(msg) {
+        const toast = document.getElementById('hud-toast');
+        document.getElementById('hud-toast-text').textContent = msg;
+        toast.classList.remove('hidden');
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+            toast.classList.add('hidden');
+        }, 3200);
+    }
+
+    function openDiscoveryModal(badge, title, desc, modelId = 'absurd') {
+        document.getElementById('discovery-badge').textContent = badge;
+        const slot3D = document.getElementById('discovery-3d-slot');
+        slot3D.innerHTML = '';
+        const modelImg = renderCollectibleThumbnail(modelId, 160);
+        modelImg.className = 'w-24 h-24 object-contain animate-loot';
+        slot3D.appendChild(modelImg);
+
+        document.getElementById('discovery-title').textContent = title;
+        document.getElementById('discovery-desc').textContent = desc;
+        document.getElementById('modal-discovery').classList.remove('hidden');
+    }
+
+    function openShopModal() {
+        sfx.click();
+        document.getElementById('shop-money').textContent = gameState.money;
+        const grid = document.getElementById('shop-items-grid');
+        grid.innerHTML = '';
+
+        SHOP_ITEMS.forEach(item => {
+            const owned = gameState.ownedShopItems.includes(item.id);
+            const equipped = (item.type === 'outfit' && gameState.equippedOutfit === item.id) ||
+                             (item.type === 'accessory' && gameState.equippedAccessory === item.id);
+
+            const card = document.createElement('div');
+            card.className = `p-3 rounded-2xl border ${equipped ? 'border-emerald-400 bg-emerald-950/35' : 'border-blue-500/30 bg-slate-900/85'} flex flex-col justify-between gap-2`;
+            card.innerHTML = `
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="w-6 h-6 rounded-lg border border-white/40 shadow-inner" style="background-color: ${item.badgeColor};"></span>
+                        <span class="text-[10px] font-ps2 px-2 py-0.5 rounded bg-slate-800 text-blue-300 uppercase">${item.type === 'outfit' ? 'Outfit' : 'Accessorio'}</span>
+                    </div>
+                    <h4 class="font-ps2 text-xs sm:text-sm font-bold text-white">${item.name}</h4>
+                    <p class="text-[11px] text-slate-300 leading-tight mt-1">${item.desc}</p>
+                </div>
+                <button type="button" class="w-full py-1.5 rounded-xl font-ps2 text-xs font-bold ${
+                    equipped ? 'bg-emerald-600 text-white' : owned ? 'ps2-btn text-white' : 'ps2-btn-gold text-white'
+                }">
+                    ${equipped ? 'INDOSSATO ✓' : owned ? 'INDOSSA' : `COMPRA €${item.price}`}
+                </button>
+            `;
+
+            card.querySelector('button').addEventListener('click', () => {
+                if (equipped) {
+                    if (item.type === 'outfit') gameState.equippedOutfit = null;
+                    else gameState.equippedAccessory = null;
+                    sfx.click();
+                    showToast(`${item.name} rimosso.`);
+                } else if (owned) {
+                    if (item.type === 'outfit') gameState.equippedOutfit = item.id;
+                    else gameState.equippedAccessory = item.id;
+                    sfx.click();
+                    showToast(`Hai indossato: ${item.name}!`);
+                } else {
+                    if (gameState.money < item.price) {
+                        sfx.error();
+                        showToast('Soldi insufficienti! Cerca nei cassetti o gioca alla pinza.');
+                        return;
+                    }
+                    gameState.money -= item.price;
+                    gameState.ownedShopItems.push(item.id);
+                    if (item.type === 'outfit') gameState.equippedOutfit = item.id;
+                    else gameState.equippedAccessory = item.id;
+                    sfx.coin();
+                    showToast(`Acquistato e indossato: ${item.name}!`);
+                }
+
+                rebuildActiveCharacterMeshes();
+                saveGame();
+                openShopModal();
+            });
+
+            grid.appendChild(card);
+        });
+
+        document.getElementById('modal-shop').classList.remove('hidden');
+    }
+
+    function openBagModal() {
+        sfx.click();
+        const secretBox = document.getElementById('bag-secret-box');
+        if (gameState.secretCodeFound) {
+            secretBox.classList.remove('hidden');
+        } else {
+            secretBox.classList.add('hidden');
+        }
+
+        const grid = document.getElementById('bag-collectibles-grid');
+        grid.innerHTML = '';
+
+        const keyCard = document.createElement('div');
+        keyCard.className = `p-3 rounded-2xl border ${gameState.hasKey ? 'border-amber-400 bg-amber-950/30' : 'border-slate-800 bg-slate-950/60 opacity-60'} flex items-center gap-3`;
+        const keyThumbBox = document.createElement('div');
+        keyThumbBox.className = 'w-12 h-12 shrink-0 rounded-xl bg-slate-950 border border-amber-400/30 flex items-center justify-center overflow-hidden';
+        if (gameState.hasKey) {
+            const kt = renderCollectibleThumbnail('key', 84);
+            kt.className = 'w-11 h-11 object-contain';
+            keyThumbBox.appendChild(kt);
+        } else {
+            keyThumbBox.innerHTML = '<span class="text-xl text-slate-500">?</span>';
+        }
+        const keyInfo = document.createElement('div');
+        keyInfo.innerHTML = `
+            <div class="font-ps2 text-xs sm:text-sm font-bold text-amber-300">${gameState.hasKey ? 'Chiave del Giaguaro' : 'Chiave Sconosciuta'}</div>
+            <p class="text-xs text-slate-300">${gameState.hasKey ? 'Apre la sportiva rossa nel garage!' : 'Nascosta in uno dei cassetti della casa.'}</p>
+        `;
+        keyCard.appendChild(keyThumbBox);
+        keyCard.appendChild(keyInfo);
+        grid.appendChild(keyCard);
+
+        Object.values(COLLECTIBLES).forEach(col => {
+            const found = gameState.foundCollectibles.includes(col.id);
+            const card = document.createElement('div');
+            card.className = `p-3 rounded-2xl border ${found ? 'border-blue-400/70 bg-slate-900/90' : 'border-slate-800 bg-slate-950/60 opacity-55'} flex items-center gap-3`;
+
+            const visualBox = document.createElement('div');
+            visualBox.className = 'w-12 h-12 shrink-0 rounded-xl bg-slate-950 border border-blue-500/30 flex items-center justify-center overflow-hidden';
+            if (found) {
+                const thumb = renderCollectibleThumbnail(col.id, 84);
+                thumb.className = 'w-11 h-11 object-contain';
+                visualBox.appendChild(thumb);
+            } else {
+                visualBox.innerHTML = '<span class="text-xl text-slate-500">?</span>';
+            }
+
+            const infoBox = document.createElement('div');
+            infoBox.innerHTML = `
+                <div class="font-ps2 text-xs sm:text-sm font-bold ${found ? 'text-white' : 'text-slate-400'}">
+                    ${found ? col.name : 'Oggetto Collezionabile ???'}
+                </div>
+                <p class="text-xs ${found ? 'text-blue-200 italic' : 'text-slate-500'}">
+                    ${found ? `"${col.desc}"` : col.source}
+                </p>
+            `;
+
+            card.appendChild(visualBox);
+            card.appendChild(infoBox);
+            grid.appendChild(card);
+        });
+
+        document.getElementById('modal-bag').classList.remove('hidden');
+    }
+
+    function rebuildActiveCharacterMeshes() {
+        updatePreviewCharacterMesh(gameState.characterId);
+        if (playerGroup) {
+            const oldPos = playerGroup.position.clone();
+            const oldRot = playerGroup.rotation.y;
+            scene.remove(playerGroup);
+            playerGroup = buildCharacterMesh(gameState.characterId);
+            playerGroup.position.copy(oldPos);
+            playerGroup.rotation.y = oldRot;
+            playerGroup.visible = (currentMode === 'game');
+            scene.add(playerGroup);
+        }
+    }
+
+    // ==================== 13. FLUSSO SCHERMATE (MENU -> PERSONAGGI -> CASA 3D) ====================
+    function switchScreen(mode) {
+        currentMode = mode;
+        document.getElementById('screen-menu').classList.toggle('hidden', mode !== 'menu');
+        document.getElementById('screen-char-select').classList.toggle('hidden', mode !== 'charSelect');
+        document.getElementById('screen-hud').classList.toggle('hidden', mode !== 'game');
+
+        houseGroup.visible = (mode === 'game');
+        showcaseGroup.visible = (mode === 'menu' || mode === 'charSelect');
+        if (carCockpitGroup) carCockpitGroup.visible = (mode === 'car');
+        if (playerGroup) playerGroup.visible = (mode === 'game');
+    }
+
+    function setupCharacterSelectUI() {
+        const grid = document.getElementById('char-grid');
+        grid.innerHTML = '';
+
+        CHARACTERS.forEach((char, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.dataset.charId = char.id;
+            btn.className = 'char-card shrink-0 px-3.5 py-2 rounded-xl border border-blue-500/40 bg-slate-900/85 hover:border-amber-400 flex flex-col items-center min-w-[92px] transition-all';
+            btn.innerHTML = `
+                <span class="w-4 h-4 rounded-full mb-1 border border-white/60" style="background-color: ${char.shirt};"></span>
+                <span class="font-ps2 text-xs font-bold text-white">${char.name}</span>
+                <span class="text-[10px] text-slate-400">#${idx + 1}</span>
+            `;
+            btn.addEventListener('click', () => {
+                sfx.click();
+                selectCharacterInPreview(char.id);
+            });
+            grid.appendChild(btn);
+        });
+    }
+
+    function selectCharacterInPreview(charId) {
+        gameState.characterId = charId;
+        const idx = CHARACTERS.findIndex(c => c.id === charId);
+        const char = CHARACTERS[idx] || CHARACTERS[0];
+
+        document.getElementById('char-preview-name').textContent = char.name.toUpperCase();
+        document.getElementById('char-preview-num').textContent = `${idx + 1} / 9`;
+        document.getElementById('char-preview-style').textContent = char.style;
+        document.getElementById('char-preview-desc').textContent = char.desc;
+
+        document.querySelectorAll('.char-card').forEach(card => {
+            if (card.dataset.charId === charId) {
+                card.classList.add('border-amber-400', 'bg-blue-950/90', 'scale-105');
+            } else {
+                card.classList.remove('border-amber-400', 'bg-blue-950/90', 'scale-105');
+            }
+        });
+
+        updatePreviewCharacterMesh(charId);
+    }
+
+    function startGameplaySession() {
+        if (playerGroup) scene.remove(playerGroup);
+        playerGroup = buildCharacterMesh(gameState.characterId);
+        playerGroup.position.set(0, 0, 4.5);
+        scene.add(playerGroup);
+
+        syncDrawerVisualStates();
+        updateAllHUD();
+        switchScreen('game');
+        saveGame();
+    }
+
+    function updateAllHUD() {
+        const char = CHARACTERS.find(c => c.id === gameState.characterId) || CHARACTERS[0];
+        document.getElementById('menu-money').textContent = gameState.money;
+        document.getElementById('hud-money').textContent = gameState.money;
+        document.getElementById('hud-char-tag').textContent = char.name;
+        document.getElementById('hud-collect-count').textContent = `${gameState.foundCollectibles.length}/6`;
+
+        const keyBadge = document.getElementById('hud-key-badge');
+        const keyText = document.getElementById('hud-key-text');
+        if (gameState.hasKey) {
+            keyBadge.className = 'ps2-panel px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 text-amber-300 border-amber-400';
+            keyText.textContent = 'Chiave: PRESA ✓';
+        } else {
+            keyBadge.className = 'ps2-panel px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 text-slate-400';
+            keyText.textContent = 'Chiave: NO';
+        }
+
+        const btnCont = document.getElementById('btn-continue-game');
+        if (gameState.hasSave) {
+            btnCont.classList.remove('hidden');
+            document.getElementById('continue-char-label').textContent = char.name;
+        } else {
+            btnCont.classList.add('hidden');
+        }
+    }
+
+    // ==================== 14. LOOP DI ANIMAZIONE 3D E FISICA MOVIMENTO ====================
+    const clock = new THREE.Clock();
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.getElapsedTime();
+
+        // Se il minigioco 3D della pinza è aperto, aggiorna la cabina arcade 3D
+        if (clawScreenOpen && clawRenderer && clawScene && clawCamera) {
+            if (clawCarriage3D) {
+                clawCarriage3D.position.x += (clawTargetX - clawCarriage3D.position.x) * 10 * dt;
+                clawCarriage3D.position.z += (clawTargetZ - clawCarriage3D.position.z) * 10 * dt;
+            }
+            clawPrizes3D.forEach((p, idx) => {
+                p.rotation.y += dt * (0.6 + (idx % 3) * 0.2);
+            });
+            clawRenderer.render(clawScene, clawCamera);
+        }
+
+        if (currentMode === 'menu' || currentMode === 'charSelect') {
+            if (menuCarGroup) menuCarGroup.rotation.y = -Math.PI / 4 + Math.sin(elapsed * 0.6) * 0.25;
+            if (previewCharGroup) previewCharGroup.rotation.y = Math.sin(elapsed * 1.1) * 0.45;
+            camera.position.set(0, 3.2, 7.2);
+            camera.lookAt(0, 1.1, 0);
+        }
+        else if (currentMode === 'car') {
+            // Visuale 3D in prima persona dal sedile di guida del Giaguaro (inquadra sia il parabrezza che tutti i collezionabili 3D sul cruscotto)
+            const steerOffset = (wheelAngle / 150) * 0.08;
+            camera.position.set(-0.24 + steerOffset, 1.42, -0.18);
+            camera.lookAt(0.18 + steerOffset * 1.4, 0.92, -1.85);
+        }
+        else if (currentMode === 'game' && playerGroup) {
+            let moveX = inputState.joyX;
+            let moveZ = inputState.joyY;
+
+            if (inputState.keys['ArrowLeft'] || inputState.keys['KeyA']) moveX -= 1;
+            if (inputState.keys['ArrowRight'] || inputState.keys['KeyD']) moveX += 1;
+            if (inputState.keys['ArrowUp'] || inputState.keys['KeyW']) moveZ -= 1;
+            if (inputState.keys['ArrowDown'] || inputState.keys['KeyS']) moveZ += 1;
+
+            const mag = Math.hypot(moveX, moveZ);
+            if (mag > 0.08) {
+                const nx = moveX / Math.max(1, mag);
+                const nz = moveZ / Math.max(1, mag);
+                const speed = 7.4;
+
+                let nextX = playerGroup.position.x + nx * speed * dt;
+                let nextZ = playerGroup.position.z + nz * speed * dt;
+
+                nextZ = Math.max(-7.2, Math.min(8.2, nextZ));
+
+                let rIdx = 0;
+                if (nextX <= -14.5) rIdx = 3;
+                else if (nextX >= 45.5) rIdx = 2;
+                else if (nextX >= 15.0) rIdx = 1;
+                else rIdx = 0;
+
+                if (rIdx !== gameState.currentRoom) {
+                    gameState.currentRoom = rIdx;
+                    document.getElementById('hud-room-name').textContent = ROOMS[rIdx].name;
+                }
+
+                const inCorridor =
+                    (nextX > -15.4 && nextX < -13.6) ||
+                    (nextX > 14.1 && nextX < 15.9) ||
+                    (nextX > 44.6 && nextX < 46.4);
+                if (inCorridor) {
+                    if (Math.abs(playerGroup.position.z) > 1.85) {
+                        nextX = playerGroup.position.x;
+                    } else {
+                        nextZ = Math.max(-1.8, Math.min(1.8, nextZ));
+                    }
+                }
+                nextX = Math.max(-33.5, Math.min(73.5, nextX));
+
+                playerGroup.position.x = nextX;
+                playerGroup.position.z = nextZ;
+
+                const targetRot = Math.atan2(nx, nz);
+                playerGroup.rotation.y = targetRot;
+
+                const swing = Math.sin(elapsed * 14) * 0.55;
+                const { leftLeg, rightLeg, leftArm, rightArm } = playerGroup.userData;
+                if (leftLeg) {
+                    leftLeg.rotation.x = swing;
+                    rightLeg.rotation.x = -swing;
+                    leftArm.rotation.x = -swing * 0.8;
+                    rightArm.rotation.x = swing * 0.8;
+                }
+            } else {
+                const { leftLeg, rightLeg, leftArm, rightArm } = playerGroup.userData;
+                if (leftLeg) {
+                    leftLeg.rotation.x *= 0.8;
+                    rightLeg.rotation.x *= 0.8;
+                    leftArm.rotation.x *= 0.8;
+                    rightArm.rotation.x *= 0.8;
+                }
+            }
+
+            const camTargetX = playerGroup.position.x;
+            const camTargetZ = playerGroup.position.z + 7.4;
+            camera.position.x += (camTargetX - camera.position.x) * 6 * dt;
+            camera.position.y += (6.6 - camera.position.y) * 6 * dt;
+            camera.position.z += (camTargetZ - camera.position.z) * 6 * dt;
+            camera.lookAt(playerGroup.position.x, 1.35, playerGroup.position.z - 1.5);
+
+            frontWallsList.forEach(fw => {
+                const distCamToWall = camera.position.z - fw.z;
+                const targetOpacity = distCamToWall > -0.5 ? 0.22 : 1.0;
+                fw.mesh.material.opacity += (targetOpacity - fw.mesh.material.opacity) * 8 * dt;
+            });
+
+            interactables.forEach(it => {
+                if (it.type === 'drawer' && it.isOpen && it.openProgress < 1) {
+                    it.openProgress = Math.min(1, it.openProgress + dt * 3.5);
+                    if (it.isBox) {
+                        it.animObj.position.y = 1.1 + it.openProgress * 0.35;
+                        it.animObj.rotation.x = -it.openProgress * 0.45;
+                    } else {
+                        it.animObj.position.z = 0.1 + it.openProgress * 0.52;
+                    }
+                }
+            });
+
+            if (animatedLootMesh && animatedLootTimer > 0) {
+                animatedLootTimer -= dt;
+                animatedLootMesh.position.y += dt * 1.4;
+                animatedLootMesh.rotation.y += dt * 6;
+                if (animatedLootTimer <= 0) {
+                    scene.remove(animatedLootMesh);
+                    animatedLootMesh = null;
+                }
+            }
+
+            let bestDist = 3.1;
+            let bestObj = null;
+            interactables.forEach(it => {
+                const d = Math.hypot(playerGroup.position.x - it.pos.x, playerGroup.position.z - it.pos.z);
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestObj = it;
+                }
+            });
+
+            nearestInteractable = bestObj;
+            const actionBtn = document.getElementById('btn-action');
+            const actionPrompt = document.getElementById('action-prompt');
+            if (bestObj) {
+                actionBtn.classList.remove('opacity-60');
+                actionBtn.classList.add('action-ready');
+                actionPrompt.style.opacity = '1';
+                actionPrompt.textContent = bestObj.isOpen ? `${bestObj.label} (Aperto)` : bestObj.label;
+            } else {
+                actionBtn.classList.add('opacity-60');
+                actionBtn.classList.remove('action-ready');
+                actionPrompt.style.opacity = '0';
+            }
+        }
+
+        renderer.render(scene, camera);
+    }
+
+    // ==================== 15. INIZIALIZZAZIONE EVENTI UI PRINCIPALI ====================
+    window.addEventListener('DOMContentLoaded', () => {
+        loadGame();
+        init3D();
+        setupControls();
+        setupClawMachineEvents();
+        setupCarInteriorEvents();
+        setupCharacterSelectUI();
+        updateAllHUD();
+        selectCharacterInPreview(gameState.characterId);
+        switchScreen('menu');
+
+        // Tasto NUOVA PARTITA: resetta tutti i dati e porta alla selezione personaggio
+        document.getElementById('btn-new-game').addEventListener('click', (e) => {
+            e.preventDefault();
+            sfx.click();
+            resetGameData();
+            randomizeHouseLoot();
+            syncDrawerVisualStates();
+            const radioInput = document.getElementById('radio-code-input');
+            if (radioInput) radioInput.value = '';
+            updateAllHUD();
+            selectCharacterInPreview('terenz');
+            switchScreen('charSelect');
+        });
+
+        // Tasto CONTINUA PARTITA
+        document.getElementById('btn-continue-game').addEventListener('click', (e) => {
+            e.preventDefault();
+            sfx.click();
+            if (!gameState.drawerContents || Object.keys(gameState.drawerContents).length === 0) {
+                randomizeHouseLoot();
+            }
+            startGameplaySession();
+        });
+
+        // Conferma Personaggio -> Entra in casa
+        document.getElementById('btn-confirm-char').addEventListener('click', (e) => {
+            e.preventDefault();
+            sfx.discovery();
+            startGameplaySession();
+        });
+
+        document.getElementById('btn-back-menu').addEventListener('click', (e) => {
+            e.preventDefault();
+            sfx.click();
+            switchScreen('menu');
+        });
+
+        // Pulsanti Negozio Outfit & Zaino
+        document.getElementById('btn-menu-shop').addEventListener('click', openShopModal);
+        document.getElementById('btn-char-shop').addEventListener('click', openShopModal);
+        document.getElementById('btn-hud-shop').addEventListener('click', openShopModal);
+        document.getElementById('btn-close-shop').addEventListener('click', () => {
+            sfx.click();
+            document.getElementById('modal-shop').classList.add('hidden');
+        });
+
+        document.getElementById('btn-menu-bag').addEventListener('click', openBagModal);
+        document.getElementById('btn-hud-bag').addEventListener('click', openBagModal);
+        document.getElementById('btn-close-bag').addEventListener('click', () => {
+            sfx.click();
+            document.getElementById('modal-bag').classList.add('hidden');
+        });
+
+        document.getElementById('btn-hud-menu').addEventListener('click', () => {
+            sfx.click();
+            saveGame();
+            switchScreen('menu');
+        });
+
+        document.getElementById('btn-close-discovery').addEventListener('click', () => {
+            sfx.click();
+            document.getElementById('modal-discovery').classList.add('hidden');
+        });
+
+        document.getElementById('btn-copy-secret').addEventListener('click', () => {
+            copyTextToClipboard('C00L4NT1F1C4!!!', 'Codice C00L4NT1F1C4!!! copiato negli appunti!');
+        });
+
+        animate();
+    });
+    </script>
+</body>
+</html>
